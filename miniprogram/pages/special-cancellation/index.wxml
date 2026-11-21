@@ -160,16 +160,17 @@
       <text wx:if="{{!progress.attachments.length}}" class="field-hint">暂无证明材料。</text>
     </view>
 
-    <view wx:if="{{progress.needMoreInfo}}" class="form-section">
+    <view wx:if="{{progress.canSupplement}}" class="form-section">
       <text class="form-section-title">补充资料</text>
-      <text wx:if="{{progress.atLimit}}" class="field-hint">材料已达上限，请联系前台。</text>
-      <block wx:elif="{{progress.canSupplement}}">
-        <text class="body-copy">请根据管理员的审核意见补充证明材料。每份材料最多 5 项。</text>
-        <button class="add-material" bindtap="addSupplementMaterial" disabled="{{uploading || submitting}}">＋ 添加照片或 PDF</button>
-        <text class="field-hint">本轮已新增 {{progress.currentRoundCount}} 项；至少新增一份证明材料后才能提交。</text>
-        <button class="primary-button form-action supplement-submit {{uploading || submitting || !progress.currentRoundCount ? 'is-button-disabled' : ''}}" bindtap="submitSupplement" loading="{{submitting}}" disabled="{{uploading || submitting || !progress.currentRoundCount}}"><text class="button-label">{{submitting ? '正在提交补充资料…' : '提交补充资料'}}</text></button>
-      </block>
-      <text wx:else class="field-hint">补充期限已过，请联系前台 继续处理。</text>
+      <view class="field-block">
+        <text class="field-label">补充说明</text>
+        <textarea class="text-area" value="{{supplementNote}}" placeholder="填写需要补充的情况" bindinput="updateSupplementNote" disabled="{{submitting}}" maxlength="-1" />
+      </view>
+      <button wx:if="{{!progress.atLimit}}" class="add-material" bindtap="addSupplementMaterial" disabled="{{uploading || submitting}}">＋ 添加照片或 PDF</button>
+      <text wx:if="{{progress.atLimit}}" class="field-hint">证明材料已达 5 项，仍可提交补充说明。</text>
+      <text wx:elif="{{progress.pendingMaterialCount}}" class="field-hint">已新增 {{progress.pendingMaterialCount}} 项证明材料，待提交。</text>
+      <text wx:else class="field-hint">可补充说明或证明材料。材料合计最多 5 项。</text>
+      <button class="primary-button form-action supplement-submit {{uploading || submitting || (!hasSupplementNote && !progress.pendingMaterialCount && !supplementRetry) ? 'is-button-disabled' : ''}}" bindtap="submitSupplement" loading="{{submitting}}" disabled="{{uploading || submitting || (!hasSupplementNote && !progress.pendingMaterialCount && !supplementRetry)}}"><text class="button-label">{{submitting ? '正在提交补充资料…' : '提交补充资料'}}</text></button>
       <text wx:if="{{uploading}}" class="status-line">正在上传材料…</text>
     </view>
 

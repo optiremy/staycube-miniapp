@@ -54,7 +54,7 @@
     <button data-view="s1" aria-pressed="false">1 订单信息</button>
     <button data-view="s2" aria-pressed="false">2 原因与材料</button>
     <button data-view="s3" aria-pressed="false">3 声明与签名</button>
-    <button data-view="progress" aria-pressed="false">申请进度（待补充）</button>
+    <button data-view="progress" aria-pressed="false">申请进度与补充</button>
   </div>
   <div class="widths" id="widths"><button data-w="320">320</button><button data-w="375" aria-pressed="true">375</button><button data-w="430">430</button></div>
 </div>
@@ -125,8 +125,9 @@
 
   <div class="view" data-view="progress"><div class="screen">
     <div class="eyebrow">特殊取消申请 · SC-MH3K2Q</div>
-    <div class="status"><small>当前状态</small><strong>待补充材料</strong></div>
-    <div class="section"><div class="section-title">最近一次审核结果</div><div style="margin-top:5px;font-size:13.5px;font-weight:650">要求补充资料</div><div class="note">请补充车站出具的停运证明。</div></div>
+    <div class="status"><small>当前状态</small><strong id="progress-status">待补充材料</strong></div>
+    <label class="field"><span class="label">预览申请状态</span><select class="picker" id="progress-state"><option>待补充材料</option><option>待审核</option><option>待电话核对</option></select></label>
+    <div class="section" id="progress-decision"><div class="section-title">最近一次审核结果</div><div style="margin-top:5px;font-size:13.5px;font-weight:650">要求补充资料</div><div class="note">请补充车站出具的停运证明。</div></div>
     <div class="section"><div class="section-title">申请信息</div>
       <div class="row"><span>订单号</span><span>HB2026102901</span></div>
       <div class="row"><span>申请原因</span><span>不可抗力 / 航班列车异常</span></div>
@@ -138,10 +139,10 @@
       <div class="att"><b>车票订单.jpg</b><span>本人购买／乘坐</span></div>
     </div>
     <div class="section"><div class="section-title">补充资料</div>
-      <div class="body">请根据管理员的审核意见补充证明材料。每份材料最多 5 项。</div>
-      <div class="add">＋ 添加照片或 PDF</div>
-      <span class="hint">本轮已新增 0 项；至少新增一份证明材料后才能提交。</span>
-      <div class="actions" style="margin-top:10px"><div class="btn primary disabled">提交补充资料</div></div>
+      <label class="field"><span class="label">补充说明</span><textarea id="supplement-note" class="area" placeholder="填写需要补充的情况"></textarea></label>
+      <button type="button" class="add" id="supplement-attachment">＋ 添加照片或 PDF</button>
+      <span class="hint" id="supplement-hint">可补充说明或证明材料。材料合计最多 5 项。</span>
+      <div class="actions" style="margin-top:10px"><button type="button" id="supplement-submit" class="btn primary disabled" disabled>提交补充资料</button></div>
     </div>
     <div class="section"><div class="section-title">处理进度</div>
       <div class="tl"><time>2026/10/29 14:20</time><b>旅客 · 提交申请</b></div>
@@ -162,6 +163,31 @@ document.getElementById('widths').addEventListener('click', e => {
   document.querySelectorAll('#widths button').forEach(x => x.setAttribute('aria-pressed', x === b))
   document.getElementById('phone').style.setProperty('--w', b.dataset.w + 'px')
 })
+const note = document.getElementById('supplement-note');
+const attachment = document.getElementById('supplement-attachment');
+const submit = document.getElementById('supplement-submit');
+const hint = document.getElementById('supplement-hint');
+let pendingMaterials = 0;
+function updateSupplement() {
+  submit.disabled = !note.value.trim() && pendingMaterials === 0;
+  submit.classList.toggle('disabled', submit.disabled);
+  attachment.hidden = pendingMaterials === 3;
+  attachment.style.display = attachment.hidden ? 'none' : '';
+  hint.textContent = attachment.hidden ? '证明材料已达 5 项，仍可提交补充说明。' : pendingMaterials ? '已新增 ' + pendingMaterials + ' 项证明材料，待提交。' : '可补充说明或证明材料。材料合计最多 5 项。';
+}
+note.addEventListener('input', updateSupplement);
+attachment.addEventListener('click', () => { pendingMaterials = Math.min(3, pendingMaterials + 1); updateSupplement(); });
+submit.addEventListener('click', () => {
+  note.value = '';
+  pendingMaterials = 0;
+  updateSupplement();
+  hint.textContent = '补充资料已提交（本地预览）。';
+});
+document.getElementById('progress-state').addEventListener('change', event => {
+  document.getElementById('progress-status').textContent = event.target.value;
+  document.getElementById('progress-decision').hidden = event.target.selectedIndex !== 0;
+});
+document.querySelector('#tabs button[data-view="progress"]').click();
 </script>
 </body>
 </html>

@@ -41,12 +41,40 @@
 .pre-arrival-page .secondary-button { border:1rpx solid var(--line); background:var(--field); color:var(--text); }
 .pre-arrival-page .button-arrow { position:absolute; right:18rpx; flex:none; }
 .pre-arrival-page .button-label { display:block; box-sizing:border-box; width:100%; min-width:0; padding:0 48rpx; white-space:normal; overflow-wrap:anywhere; line-height:1.3; text-align:center; }
-.pre-arrival-page .success-symbol { display:flex; width:94rpx; height:94rpx; align-items:center; justify-content:center; margin:0 0 28rpx; border-radius:50%; background:#e8f7ef; }
-.pre-arrival-page .success-check { width:28rpx; height:16rpx; transform:rotate(-45deg) translate(2rpx,-2rpx); border-left:6rpx solid #16864a; border-bottom:6rpx solid #16864a; }
-.result-copy { margin-top:14rpx; }
-.late-contact-card,.arrival-guide-card,.destination-card { display:flex; flex-direction:column; gap:14rpx; margin-top:26rpx; padding:22rpx; border:1rpx solid var(--line); border-radius:16rpx; background:var(--field); }
-.pre-arrival-page .contact-value { color:var(--accent); font-size:28rpx; }
-.wecom-code image { display:block; width:220rpx; margin-top:10rpx; }
+.result-heading { display:flex; align-items:center; gap:24rpx; margin-bottom:26rpx; }
+.pre-arrival-page .success-symbol { display:flex; flex:none; width:76rpx; height:76rpx; align-items:center; justify-content:center; border-radius:50%; background:#e3f4eb; }
+.pre-arrival-page .success-check { width:25rpx; height:14rpx; transform:rotate(-45deg) translate(2rpx,-2rpx); border-left:5rpx solid #1e714a; border-bottom:5rpx solid #1e714a; }
+.result-time { display:block; margin-top:6rpx; color:var(--sub); font-size:26rpx; line-height:1.4; }
+.result-time .keep-together { white-space:nowrap; }
+.arrival-notice {
+  --notice-copy:#354e69;
+  --notice-icon:#dbeaff;
+  --notice-line:#c0d7f3;
+  --notice-bg:#edf5ff;
+  padding:24rpx;
+  border:1rpx solid var(--notice-line);
+  border-radius:24rpx;
+  background:var(--notice-bg);
+  color:#0b1f44;
+}
+.arrival-notice--late {
+  --notice-copy:#68481e;
+  --notice-icon:#f8e7c4;
+  --notice-line:#e3c891;
+  --notice-bg:#fff8eb;
+}
+.arrival-notice-main { display:flex; align-items:flex-start; gap:18rpx; }
+.arrival-notice-icon { display:flex; flex:none; width:64rpx; height:64rpx; align-items:center; justify-content:center; border-radius:18rpx; background:var(--notice-icon); }
+.arrival-notice-icon image { width:44rpx; height:44rpx; }
+.arrival-notice-copy { min-width:0; }
+.arrival-notice-title { display:block; margin-bottom:4rpx; font-size:32rpx; line-height:1.45; font-weight:700; }
+.arrival-notice-text { display:block; font-size:28rpx; line-height:1.55; color:var(--notice-copy); }
+.arrival-notice-contacts { display:flex; flex-wrap:wrap; align-items:flex-start; gap:20rpx 40rpx; margin-top:24rpx; padding-top:20rpx; border-top:1rpx solid var(--notice-line); font-size:26rpx; }
+.arrival-notice-contact-label,.arrival-notice-phone { display:block; margin-bottom:8rpx; }
+.arrival-notice-contact-label { font-weight:700; }
+.arrival-notice-phone { color:var(--notice-copy); white-space:nowrap; }
+.arrival-notice-contacts image { display:block; width:140rpx; border-radius:8rpx; background:#fff; }
+.arrival-guide-card,.destination-card { display:flex; flex-direction:column; gap:14rpx; margin-top:26rpx; padding:22rpx; border:1rpx solid var(--line); border-radius:16rpx; background:var(--field); }
 .section-heading-text { color:var(--text); font-size:27rpx; font-weight:700; }
 .guide-description { color:var(--sub); font-size:23rpx; line-height:1.6; }
 .arrival-guide-image { width:100%; border-radius:10rpx; }

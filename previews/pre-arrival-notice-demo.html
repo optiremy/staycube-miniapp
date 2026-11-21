@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>预抵问卷 · 两端提示 Demo</title>
+  <style>
+    :root {
+      font-family: Inter, "Noto Sans SC", -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+      color: #0b1f44; background: #edf2f8;
+      --ink: #0b1f44; --muted: #485c70; --blue: #176be8; --canvas: #f7f9fc;
+      --line: #d7e2ec; --paper: #fff;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    h1, h2, h3, p, figure { margin: 0; }
+    button, input, select, textarea { font: inherit; }
+    button, select { cursor: pointer; }
+    button { white-space: nowrap; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--blue); outline-offset: 3px;
+    }
+    img { display: block; max-width: 100%; }
+    .review { max-width: 1040px; margin: auto; padding: 22px 24px 36px; }
+    .review-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin-bottom: 20px; }
+    .review-head h1 { font-size: 21px; line-height: 30px; }
+    .review-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .platforms { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); }
+    .review-tools button, .review-tools select, .times button {
+      min-height: 34px; border: 1px solid transparent; border-radius: 7px; background: transparent;
+      color: var(--muted); font-size: 13px; font-weight: 650; padding: 5px 10px;
+    }
+    .review-tools button[aria-pressed="true"] { background: var(--paper); border-color: var(--line); color: #124b9b; }
+    .review-tools select, .times button { border-color: var(--line); background: var(--paper); }
+    .review-grid { display: grid; grid-template-columns: minmax(0, 1fr) 216px; gap: 20px; align-items: start; }
+    .review-panel { grid-column: 2; grid-row: 1; border: 1px solid var(--line); background: var(--paper); border-radius: 12px; padding: 14px; }
+    .review-panel h2 { font-size: 14px; margin-bottom: 10px; }
+    .times { display: flex; flex-wrap: wrap; gap: 6px; }
+    .times button { font-variant-numeric: tabular-nums; flex: 1 0 45%; }
+    .times button[aria-pressed="true"] { color: #124b9b; border-color: #8bb7f0; background: #edf5ff; }
+    .review-panel p { margin-top: 12px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .stage { grid-column: 1; grid-row: 1; min-width: 0; }
+    .guest { container: guest / inline-size; background: var(--canvas); border: 1px solid var(--line); border-radius: 16px; margin-inline: auto; overflow: hidden; }
+    .guest[data-platform="mini"] { max-width: 375px; }
+    .brand { min-height: 65px; padding: 12px 24px; display: flex; align-items: center; gap: 12px; background: var(--paper); border-bottom: 1px solid var(--line); }
+    .brand img { width: 92px; height: auto; }
+    .brand-rule { height: 19px; border-left: 1px solid var(--line); }
+    .brand-name { font-weight: 700; font-size: 15px; }
+    .guest-title { font-size: 29px; line-height: 1.32; margin-bottom: 8px; font-weight: 700; }
+    .intro, .body { color: var(--muted); font-size: 15px; line-height: 1.6; }
+    .sheet { padding: 24px; max-width: 710px; margin-inline: auto; }
+    form { display: grid; gap: 15px; margin-top: 20px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-field { display: grid; gap: 6px; align-content: start; min-width: 0; }
+    .label, legend { font-size: 14px; font-weight: 650; line-height: 1.45; }
+    .field, .time-input {
+      min-width: 0; width: 100%; min-height: 44px; border: 1px solid #cbd8e5; border-radius: 8px;
+      background: var(--paper); color: var(--ink); padding: 9px 12px; font-size: 15px;
+    }
+    .time-input { width: 100%; min-height: 46px; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .time-input::-webkit-calendar-picker-indicator { cursor: pointer; }
+    .hint { font-size: 12px; line-height: 1.5; color: var(--muted); }
+    fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+    fieldset legend { padding: 0; }
+    .choices { display: flex; gap: 6px 16px; flex-wrap: wrap; margin-top: 4px; }
+    .choices label { display: flex; align-items: center; min-height: 30px; gap: 6px; font-size: 14px; white-space: nowrap; }
+    input[type="radio"] { margin: 0; accent-color: var(--blue); }
+    textarea.field { resize: vertical; min-height: 68px; }
+    .notice { padding: 14px 16px; border: 1px solid #c0d7f3; border-radius: 12px; background: #edf5ff; }
+    .notice[data-kind="late"] { border-color: #e3c891; background: #fff8eb; }
+    .notice-main { display: flex; align-items: flex-start; gap: 12px; }
+    .notice-icon { display: grid; width: 38px; height: 38px; flex: none; place-items: center; border-radius: 10px; background: #dbeaff; }
+    .notice[data-kind="late"] .notice-icon { background: #f8e7c4; }
+    .notice-icon img { width: 22px; height: 22px; }
+    .notice h3 { font-size: 16px; line-height: 1.45; margin-bottom: 2px; }
+    .notice p { color: #354e69; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+    .notice[data-kind="late"] p { color: #68481e; }
+    .notice-contacts { display: flex; align-items: flex-start; gap: 12px 20px; flex-wrap: wrap; margin-top: 12px; padding-top: 10px; border-top: 1px solid #e3c891; }
+    .notice-contacts div { display: grid; gap: 4px; }
+    .notice-contacts strong, .notice-contacts p { font-size: 13px; }
+    .notice-contacts img { width: 70px; border-radius: 4px; background: var(--paper); }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .action { min-height: 44px; border: 1px solid #bdd1e6; border-radius: 8px; color: #124b9b; background: var(--paper); padding: 8px 14px; font-size: 14px; font-weight: 650; }
+    .action.primary { min-height: 46px; border-color: var(--blue); background: var(--blue); color: #fff; }
+    .action.primary:hover { background: #125cc9; }
+    .result { display: grid; gap: 14px; }
+    .result-head { display: flex; gap: 12px; align-items: center; }
+    .result-head h2 { margin: 0; }
+    .success-mark { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #e3f4eb; color: #1e714a; font-weight: 700; }
+    .result-time { color: var(--muted); line-height: 1.4; font-size: 13px; margin-top: 3px; }
+    .guide, .destination { padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+    .guide h3, .destination h3 { font-size: 16px; margin-bottom: 4px; }
+    .guide img { border-radius: 8px; margin-top: 10px; width: 100%; max-width: 440px; }
+    .destination .actions { margin-top: 10px; }
+    .map-response { margin-top: 8px; }
+    .guest[data-platform="mini"] .brand { padding: 10px 16px; min-height: 50px; }
+    .guest[data-platform="mini"] .brand img { width: 72px; }
+    .guest[data-platform="mini"] .guest-title { font-size: 21px; }
+    .guest[data-platform="mini"] .sheet { padding: 18px 16px; }
+    .guest[data-platform="mini"] form { margin-top: 16px; }
+    .guest[data-platform="mini"] .form-row { grid-template-columns: 1fr; }
+    .guest[data-platform="mini"] .actions > button { flex: 1 0 auto; }
+    @container guest (width < 420px) {
+      .brand, .sheet { padding-left: 16px; padding-right: 16px; }
+      .guest-title { font-size: 23px; }
+      .form-row { grid-template-columns: 1fr; }
+      .notice { padding: 12px; }
+      .notice-main { gap: 9px; }
+      .notice-icon { width: 32px; height: 32px; }
+    }
+    @media (max-width: 735px) {
+      .review { padding: 12px 0 24px; }
+      .review-head { margin: 0 12px 10px; }
+      .review-head h1 { font-size: 18px; }
+      .review-grid { display: flex; flex-direction: column; gap: 10px; }
+      .review-panel { margin: 0 12px; padding: 10px; }
+      .review-panel h2 { margin-bottom: 6px; }
+      .review-panel p { display: none; }
+      .times button { flex: 0 0 auto; }
+      .stage { width: 100%; }
+      .guest { border-radius: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="review">
+    <header class="review-head">
+      <h1>预抵问卷 · 提示 Demo</h1>
+      <div class="review-tools">
+        <div class="platforms" role="group" aria-label="预览平台">
+          <button type="button" data-view="web" aria-pressed="true">Web</button>
+          <button type="button" data-view="mini" aria-pressed="false">微信小程序</button>
+        </div>
+        <select id="language" aria-label="预览语言"><option value="zh">简体中文</option><option value="de">Deutsch</option></select>
+      </div>
+    </header>
+    <div class="review-grid">
+      <aside class="review-panel" aria-labelledby="samples-title">
+        <h2 id="samples-title">试选到达时间</h2>
+        <div class="times">
+          <button type="button" data-time="05:59">05:59</button><button type="button" data-time="06:00">06:00</button>
+          <button type="button" data-time="10:59">10:59</button><button type="button" data-time="11:00">11:00</button>
+          <button type="button" data-time="13:59">13:59</button><button type="button" data-time="14:00">14:00</button>
+          <button type="button" data-time="18:00">18:00</button><button type="button" data-time="22:30">22:30</button>
+        </div>
+        <p>可在表单里选任意时分。提交后可查看结果页，预览数据仅在本页使用。</p>
+      </aside>
+      <div class="stage">
+        <article class="guest" id="guest" data-platform="web" lang="zh-CN">
+          <header class="brand">
+            <img src="../miniprogram/assets/sifang-blue.png" alt="肆方空间">
+            <span class="brand-rule" aria-hidden="true"></span><span class="brand-name">stayCube</span>
+          </header>
+          <section class="sheet" id="form-screen" aria-labelledby="form-title">
+            <h2 class="guest-title" id="form-title" data-copy="title">预抵问卷</h2>
+            <p class="intro" data-copy="intro">请填写预计到达信息，方便我们安排接待。</p>
+            <form id="form">
+              <div class="form-row">
+                <label class="form-field"><span class="label" data-copy="name">预订姓名</span><input class="field" required value="测试旅客" autocomplete="off"></label>
+                <label class="form-field"><span class="label" data-copy="contact">联系方式</span><input class="field" type="tel" required value="00000000000" autocomplete="off"></label>
+              </div>
+              <label class="form-field"><span class="label" data-copy="arrival">预计到达时间</span><input class="time-input" id="arrival-time" type="time" required value="18:00" aria-describedby="form-notice"></label>
+              <div id="form-notice" aria-live="polite" aria-atomic="true"></div>
+              <fieldset>
+                <legend data-copy="bed">床位偏好</legend>
+                <div class="choices">
+                  <label><input type="radio" name="bed" value="upper"><span data-copy="upper">上铺</span></label>
+                  <label><input type="radio" name="bed" value="lower"><span data-copy="lower">下铺</span></label>
+                  <label><input type="radio" name="bed" value="all" checked><span data-copy="either">都可以</span></label>
+                </div>
+                <p class="hint" data-copy="bedHint">我们会尽量按偏好安排，不能保证床位。</p>
+              </fieldset>
+              <label class="form-field"><span class="label" data-copy="note">备注（选填）</span><textarea class="field" rows="2"></textarea></label>
+              <div class="actions"><button class="action primary" type="submit" data-copy="submit">提交问卷</button></div>
+            </form>
+          </section>
+          <section class="sheet result" id="result-screen" aria-labelledby="result-title" hidden>
+            <header class="result-head">
+              <span class="success-mark" aria-hidden="true">✓</span>
+              <div><h2 class="guest-title" id="result-title" data-copy="success" tabindex="-1">已收到你的预抵信息</h2><p class="result-time" id="result-time"></p></div>
+            </header>
+            <div id="result-notice"></div>
+            <section class="guide">
+              <h3 data-copy="guideTitle">到达指引</h3><p class="body" data-copy="guide">从体育场站 D 口出站后，按图示前往 A 座并乘电梯至 17 层。</p>
+              <img src="../miniprogram/assets/pre-arrival-daytime-guide.jpg" width="1200" height="2700" loading="lazy" alt="从体育场地铁站到旅舍的图文指引" style="height:auto">
+            </section>
+            <section class="destination">
+              <h3 data-copy="mapTitle">路线规划</h3><p class="body" data-copy="address">西安市碑林区长安北路21号长安大厦A座</p>
+              <div class="actions"><button class="action" id="map-button" type="button" data-copy="map">到这里去</button></div>
+              <p class="hint map-response" id="map-response" data-copy="mapDemo" role="status" hidden>正式页面会打开地图导航。</p>
+            </section>
+            <div class="actions"><button class="action" id="new-form" type="button" data-copy="another">填写另一份</button></div>
+          </section>
+        </article>
+      </div>
+    </div>
+  </main>
+  <script>
+    const copy = {
+      zh: {
+        title: '预抵问卷', intro: '请填写预计到达信息，方便我们安排接待。', name: '预订姓名', contact: '联系方式', arrival: '预计到达时间',
+        bed: '床位偏好', upper: '上铺', lower: '下铺', either: '都可以', bedHint: '我们会尽量按偏好安排，不能保证床位。', note: '备注（选填）',
+        submit: '提交问卷', success: '已收到你的预抵信息', another: '填写另一份', guideTitle: '到达指引',
+        guide: '从体育场站 D 口出站后，按图示前往 A 座并乘电梯至 17 层。', mapTitle: '路线规划', map: '到这里去',
+        address: '西安市碑林区长安北路21号长安大厦A座', mapDemo: '正式页面会打开地图导航。',
+        early: ['自助行李寄存', '早到旅客，可先按照提示自助寄存行李，14:00起可办理入住。'],
+        day: ['稍后见', '抵达后请到前台办理入住。'],
+        late: ['晚到自助入住提示', '由于你将于 22:30 后抵达，需要为你办理自助入住，请尽快联系旅宿。', '电话', '企业微信'],
+      },
+      de: {
+        title: 'Anreiseformular', intro: 'Teilen Sie uns Ihre voraussichtliche Ankunft mit, damit wir Ihren Empfang vorbereiten können.',
+        name: 'Name der Buchung', contact: 'Kontakt', arrival: 'Voraussichtliche Ankunft', bed: 'Bettwunsch', upper: 'Oberes Bett', lower: 'Unteres Bett',
+        either: 'Beides ist in Ordnung', bedHint: 'Wir berücksichtigen Ihren Wunsch nach Möglichkeit, können aber kein Bett garantieren.', note: 'Anmerkung (optional)',
+        submit: 'Formular senden', success: 'Ihre Angaben sind eingegangen', another: 'Weiteres Formular ausfüllen', guideTitle: 'Anreisehinweise',
+        guide: 'Verlassen Sie die Station Tiyuchang durch Ausgang D, folgen Sie den Bildern zu Block A und fahren Sie mit dem Aufzug in die 17. Etage.',
+        mapTitle: 'Navigation zur Unterkunft', address: 'Gebäude A, Chang’an-Gebäude, Chang’an Nordstraße 21, Bezirk Beilin, Xi’an',
+        map: 'Route anzeigen', mapDemo: 'In der veröffentlichten Version öffnet sich die Navigation.',
+        early: ['Gepäckaufbewahrung in Selbstbedienung', 'Wenn Sie früher ankommen, können Sie Ihr Gepäck selbst einlagern. Folgen Sie dazu den Hinweisen. Der Check-in ist ab 14:00 Uhr möglich.'],
+        day: ['Bis später', 'Bitte melden Sie sich bei Ihrer Ankunft an der Rezeption an.'],
+        late: ['Selbst-Check-in bei später Ankunft', 'Sie kommen nach 22:30 Uhr an und benötigen einen Selbst-Check-in. Bitte kontaktieren Sie die Unterkunft so bald wie möglich.', 'Telefon', 'WeChat Work'],
+      },
+    }
+    const webLate = ['晚到自助入住提示', '由于你将于22:30后抵达，需要为你办理自助入住，请你尽快通过以下方式联系旅宿。', '电话', '企业微信']
+    const icons = { early: 'luggage-storage', day: 'pre-arrival', late: 'self-checkin' }
+    const guest = document.querySelector('#guest')
+    const form = document.querySelector('#form')
+    const time = document.querySelector('#arrival-time')
+    const language = document.querySelector('#language')
+    const platformButtons = [...document.querySelectorAll('[data-view]')]
+    const samples = [...document.querySelectorAll('[data-time]')]
+    let submittedTime = ''
+
+    function arrivalKind(value) {
+      if (!value) return ''
+      if (value < '06:00' || value >= '22:30') return 'late'
+      return value < '14:00' ? 'early' : 'day'
+    }
+
+    function showNotice(target, value) {
+      const kind = arrivalKind(value)
+      target.hidden = !kind
+      if (!kind) {
+        target.replaceChildren()
+        return
+      }
+      const webCopy = kind === 'late' && guest.dataset.platform === 'web'
+      const [title, message, phone, wecom] = webCopy ? webLate : copy[language.value][kind]
+      const contacts = kind === 'late' ? `<div class="notice-contacts">
+        <div><strong>${phone}</strong><p>18700997742</p></div>
+        <div><strong>${wecom}</strong><img src="../miniprogram/assets/pre-arrival-wecom-contact.png" alt="${wecom}" width="70" height="70"></div>
+      </div>` : ''
+      const noticeLanguage = webCopy ? ' lang="zh-CN"' : ''
+      target.innerHTML = `<section class="notice" data-kind="${kind}"${noticeLanguage}>
+        <div class="notice-main"><span class="notice-icon" aria-hidden="true"><img src="../miniprogram/assets/home-icons/${icons[kind]}-day.svg" alt=""></span>
+        <div><h3>${title}</h3><p>${message}</p></div></div>${contacts}
+      </section>`
+    }
+
+    function render() {
+      const text = copy[language.value]
+      guest.lang = language.value === 'zh' ? 'zh-CN' : 'de'
+      for (const node of guest.querySelectorAll('[data-copy]')) node.textContent = text[node.dataset.copy]
+      const resultVisible = Boolean(submittedTime)
+      document.querySelector('#form-screen').hidden = resultVisible
+      document.querySelector('#result-screen').hidden = !resultVisible
+      for (const button of samples) button.setAttribute('aria-pressed', String(button.dataset.time === time.value))
+      if (resultVisible) {
+        document.querySelector('#result-time').textContent = `${text.arrival} · ${submittedTime}`
+        showNotice(document.querySelector('#result-notice'), submittedTime)
+      } else {
+        showNotice(document.querySelector('#form-notice'), time.value)
+      }
+    }
+
+    for (const button of platformButtons) {
+      button.addEventListener('click', () => {
+        guest.dataset.platform = button.dataset.view
+        for (const tab of platformButtons) tab.setAttribute('aria-pressed', String(tab === button))
+        render()
+      })
+    }
+    for (const button of samples) {
+      button.addEventListener('click', () => {
+        time.value = button.dataset.time
+        submittedTime = ''
+        render()
+      })
+    }
+    time.addEventListener('input', render)
+    language.addEventListener('change', render)
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      submittedTime = time.value
+      document.querySelector('#map-response').hidden = true
+      render()
+      document.querySelector('#result-title').focus({ preventScroll: true })
+      guest.scrollIntoView({ block: 'start' })
+    })
+    document.querySelector('#new-form').addEventListener('click', () => {
+      submittedTime = ''
+      form.reset()
+      render()
+      guest.scrollIntoView({ block: 'start' })
+    })
+    document.querySelector('#map-button').addEventListener('click', () => {
+      document.querySelector('#map-response').hidden = false
+    })
+    render()
+  </script>
+</body>
+</html>

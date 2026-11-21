@@ -8,8 +8,10 @@ const { createRequestId } = require('../../utils/guest-transport')
 const share = require('../../utils/share')
 const timeTheme = require('../../utils/time-theme')
 
-const claimTimeOptions = Array.from({ length: 51 }, (_, index) => {
-  const totalMinutes = 10 * 60 + index * 15
+const firstClaimSlot = 11 * 4
+const lastClaimSlot = 22 * 4 + 2
+const claimTimeOptions = Array.from({ length: lastClaimSlot - firstClaimSlot + 1 }, (_, index) => {
+  const totalMinutes = (firstClaimSlot + index) * 15
   const hour = Math.floor(totalMinutes / 60)
   const minute = totalMinutes % 60
   return `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`
@@ -20,7 +22,7 @@ const defaultForm = () => ({
   country_code: DEFAULT_COUNTRY_CODE,
   contact: '',
   claim_date: '',
-  claim_time: '10:00',
+  claim_time: claimTimeOptions[0],
   fee_acknowledged: false,
   claim_hours_acknowledged: false,
   unclaimed_policy_acknowledged: false,
@@ -40,11 +42,11 @@ function shanghaiNow() {
 function defaultClaim() {
   const now = shanghaiNow()
   const next = Math.floor(now.minutes / 15) + 1
-  if (next > 90) {
+  if (next > lastClaimSlot) {
     const tomorrow = new Date(Date.now() + 8 * 60 * 60 * 1000 + 86400000).toISOString().slice(0, 10)
     return { date: tomorrow, index: 0 }
   }
-  return { date: now.date, index: Math.max(0, next - 40) }
+  return { date: now.date, index: Math.max(0, next - firstClaimSlot) }
 }
 
 function claimTimeIsPast(form) {
@@ -150,7 +152,7 @@ Page(share.withShare('pages/luggage-storage/index', 'luggage', {
       this.setData({ errorText: text.dateError })
       return
     }
-    if (form.claim_time < '10:00' || form.claim_time > '22:30') {
+    if (!claimTimeOptions.includes(form.claim_time)) {
       this.setData({ errorText: text.timeError })
       return
     }

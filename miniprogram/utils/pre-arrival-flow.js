@@ -1,5 +1,6 @@
 const LOCALES = ['zh-CN', 'en-US', 'de-DE', 'fr-FR', 'es-ES', 'it-IT', 'ja-JP', 'ko-KR']
 const { isValidPhone, formatPhone, parsePhone } = require('./phone-input')
+const ARRIVAL_TIME = /^(0\d|1\d|2[0-3]):[0-5]\d$/
 
 // 未单独传 countryCode 时，从号码本身解析（无区号视为 +86）。
 function phoneParts(input) {
@@ -14,19 +15,15 @@ function contactValueFor(input) {
 }
 
 function arrivalNotice(time) {
-  if (!/^\d{2}:\d{2}$/.test(time || '')) return null
-  const [hour, minute] = time.split(':').map(Number)
-  if (hour > 23 || minute > 59) return null
-  const total = hour * 60 + minute
-  if (total >= 360 && total < 600) return 'early'
-  if (total >= 1350 || total < 360) return 'late'
-  return null
+  if (!ARRIVAL_TIME.test(time || '')) return null
+  if (time < '06:00' || time >= '22:30') return 'late'
+  return time < '14:00' ? 'early' : 'day'
 }
 
 function validatePreArrival(input) {
   if (!input || !LOCALES.includes(input.locale)) return '请选择有效语言。'
   if (!String(input.guestName || '').trim()) return '请填写预订姓名。'
-  if (!/^(0\d|1\d|2[0-3]):[0-5]\d$/.test(input.arrivalTime || '')) return '请选择有效的预计到达时间。'
+  if (!ARRIVAL_TIME.test(input.arrivalTime || '')) return '请选择有效的预计到达时间。'
   const contact = String(input.contactValue || '').trim()
   if (input.contactMethod === 'email') {
     if (!/^\S+@\S+\.\S+$/.test(contact)) return '请输入有效邮箱。'

@@ -7,6 +7,7 @@ const timeTheme = require('../../utils/time-theme')
 
 const MATERIAL_LIMIT = 5
 const EDITABLE = ['awaiting_guest', 'need_more_info']
+const canSupplement = item => Boolean(item && item.guest_can_supplement && ['pending_review', 'pending_call', 'need_more_info'].includes(item.status))
 const blankRow = () => ({ id: createRequestId(), uploadId: createRequestId(), fileKey: '', description: '', purpose: 'supporting', purposeIndex: 0, attachment: null })
 const rowFromAttachment = attachment => {
   const purpose = attachment.proof_purposes[0] || 'supporting'
@@ -50,6 +51,9 @@ Page(share.withShare('pages/special-cancellation/index', 'specialCancellation', 
     materialHint: '',
     submitHint: '',
     progress: null,
+    supplementNote: '',
+    hasSupplementNote: false,
+    supplementRetry: false,
     saving: false,
     uploading: false,
     submitting: false,
@@ -94,6 +98,8 @@ Page(share.withShare('pages/special-cancellation/index', 'specialCancellation', 
       this._accessCode = code
       this._pending = {}
       this._signatureData = found.signature_data || ''
+      this._supplementAttempt = null
+      this.setData({ supplementNote: '', hasSupplementNote: false, supplementRetry: false })
       this.loadItem(found)
     } catch (error) {
       this.setData({ errorText: error.message || '申请码验证失败。' })
@@ -117,7 +123,7 @@ Page(share.withShare('pages/special-cancellation/index', 'specialCancellation', 
   },
 
   buildProgress(item) {
-    const currentRound = item.attachments.filter(attachment => attachment.supplement_round === item.supplement_round)
+    const pendingMaterials = item.attachments.filter(attachment => attachment.pending_submission)
     return {
       statusLabel: copy.statusLabels[item.status] || item.status,
       decisionResult: item.decision ? (item.decision.result || copy.statusLabels[item.status] || '') : '',
@@ -126,16 +132,15 @@ Page(share.withShare('pages/special-cancellation/index', 'specialCancellation', 
       submittedAt: item.submitted_at ? formatTime(item.submitted_at) : '—',
       attachments: item.attachments.map(attachment => ({
         id: attachment.id, name: attachment.original_name, purpose: purposeText(attachment.proof_purposes), description: attachment.description,
-        isNew: item.supplement_round > 0 && attachment.supplement_round === item.supplement_round,
+        isNew: attachment.pending_submission,
       })),
       events: item.review_events.map(event => ({
         id: event.id, time: formatTime(event.created_at), note: event.note,
         title: `${copy.actorLabels[event.actor_type] || '系统'} · ${copy.eventLabels[event.event_type] || '处理申请'}`,
       })),
-      needMoreInfo: item.status === 'need_more_info',
       atLimit: item.guest_material_count >= item.guest_material_limit,
-      canSupplement: item.status === 'need_more_info' && item.guest_can_supplement,
-      currentRoundCount: currentRound.length,
+      canSupplement: canSupplement(item),
+      pendingMaterialCount: pendingMaterials.length,
     }
   },
 
@@ -454,10 +459,14 @@ Page(share.withShare('pages/special-cancellation/index', 'specialCancellation', 
     }
   },
 
-  // —— 待补充材料 ——
+  updateSupplementNote(event) {
+    const value = String(event.detail.value || '')
+    this.setData({ supplementNote: value, hasSupplementNote: Boolean(value.trim()), errorText: '' })
+  },
+
   async addSupplementMaterial() {
     const item = this.data.item
-    if (!item || item.status !== 'need_more_info' || !item.guest_can_supplement || this._busy) return
+    if (!canSupplement(item) || this._busy) return
     if (item.guest_material_count >= item.guest_material_limit) { this.setData({ errorText: '材料已达上限，请联系前台。' }); return }
     const source = await this.pickFile()
     if (!source) return
@@ -481,15 +490,25 @@ Page(share.withShare('pages/special-cancellation/index', 'specialCancellation', 
 
   async submitSupplement() {
     const item = this.data.item
-    if (!item || item.status !== 'need_more_info' || !item.guest_can_supplement || this._busy) return
-    if (!item.attachments.some(attachment => attachment.supplement_round === item.supplement_round)) { this.setData({ errorText: '至少新增一份证明材料后才能提交。' }); return }
+    if (!canSupplement(item) || this._busy) return
+    const note = this.data.supplementNote.trim()
+    const hasPendingMaterial = item.attachments.some(attachment => attachment.pending_submission)
+    if (!this._supplementAttempt && !note && !hasPendingMaterial) {
+      this.setData({ errorText: '请填写补充说明或新增证明材料。' })
+      return
+    }
+    const attempt = this._supplementAttempt || { id: createRequestId(), note }
+    this._supplementAttempt = attempt
     this._busy = true
     this.setData({ submitting: true, errorText: '' })
     try {
-      const refreshed = await specialCancellationApi.submitSupplement(item.id, this._accessCode, item.supplement_round)
-      this.setData({ item: refreshed, progress: this.buildProgress(refreshed) })
+      const refreshed = await specialCancellationApi.submitSupplement(item.id, this._accessCode, attempt.note, attempt.id)
+      this._supplementAttempt = null
+      const remainingNote = this.data.supplementNote.trim() === attempt.note ? '' : this.data.supplementNote
+      this.setData({ item: refreshed, progress: this.buildProgress(refreshed), supplementNote: remainingNote, hasSupplementNote: Boolean(remainingNote.trim()), supplementRetry: false })
     } catch (error) {
-      this.setData({ errorText: error.message || '提交失败，请检查网络后重试。' })
+      if (error.kind === 'request') this._supplementAttempt = null
+      this.setData({ errorText: error.message || '提交失败，请检查网络后重试。', supplementRetry: Boolean(this._supplementAttempt) })
     } finally {
       this._busy = false
       this.setData({ submitting: false })

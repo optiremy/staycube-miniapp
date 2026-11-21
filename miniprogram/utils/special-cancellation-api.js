@@ -43,7 +43,7 @@ function normalizeAttachment(value) {
     id: text(row.id), original_name: text(row.original_name), mime_type: text(row.mime_type),
     proof_purposes: Array.isArray(row.proof_purposes) ? row.proof_purposes.filter(purpose => PURPOSES.includes(purpose)) : [],
     description: text(row.description), supplement_round: typeof row.supplement_round === 'number' ? row.supplement_round : 0,
-    created_at: text(row.created_at),
+    pending_submission: row.pending_submission === true, created_at: text(row.created_at),
   }
 }
 
@@ -197,20 +197,22 @@ const specialCancellationApi = {
     return (await this.getByAccessCode(accessCode).catch(() => null)) || normalizeApplication(data)
   },
 
-  async submitSupplement(id, accessCode, expectedRound) {
+  async submitSupplement(id, accessCode, note, submissionId) {
     if (isDevId(id)) {
-      devItem = { ...devItem, status: 'pending_review', guest_can_supplement: false, submitted_at: new Date().toISOString(), review_events: [...devItem.review_events, devEvent('resubmitted')] }
+      const status = devItem.status === 'need_more_info' ? 'pending_review' : devItem.status
+      devItem = {
+        ...devItem, status, guest_can_supplement: true, submitted_at: new Date().toISOString(),
+        attachments: devItem.attachments.map(attachment => ({ ...attachment, pending_submission: false })),
+        review_events: [...devItem.review_events, { ...devEvent('resubmitted'), note }],
+      }
       return devDelay({ ...devItem })
     }
-    let data
-    try {
-      data = await rpc('submit_special_cancellation_supplement', { p_application_id: id, p_access_code: accessCode }, '提交失败，请检查网络后重试。', 20000)
-    } catch (error) {
-      const existing = await this.getByAccessCode(accessCode).catch(() => null)
-      if (existing && existing.id === id && existing.status === 'pending_review' && existing.submitted_at && existing.supplement_round === expectedRound) return existing
-      throw error
-    }
-    return (await this.getByAccessCode(accessCode).catch(() => null)) || normalizeApplication(data)
+    await rpc('submit_special_cancellation_supplement', {
+      p_application_id: id, p_access_code: accessCode, p_note: note, p_submission_id: submissionId,
+    }, '提交失败，请检查网络后重试。', 20000)
+    const refreshed = await this.getByAccessCode(accessCode)
+    if (!refreshed || refreshed.id !== id) throw new SpecialCancellationApiError('service', '补充资料已提交，暂时无法读取最新进度，请重试。')
+    return refreshed
   },
 
   // file: { path, name, mimeType, size, originalBytes }
@@ -219,7 +221,7 @@ const specialCancellationApi = {
       throw new SpecialCancellationApiError('request', errorMessages.INVALID_ATTACHMENT)
     }
     if (isDevId(id)) {
-      const attachment = { id: `dev-att-${Date.now()}`, original_name: file.name, mime_type: file.mimeType, proof_purposes: meta.proof_purposes, description: meta.description, supplement_round: devItem.supplement_round, created_at: new Date().toISOString() }
+      const attachment = { id: `dev-att-${Date.now()}`, original_name: file.name, mime_type: file.mimeType, proof_purposes: meta.proof_purposes, description: meta.description, supplement_round: devItem.supplement_round, pending_submission: devItem.status !== 'awaiting_guest', created_at: new Date().toISOString() }
       devItem = { ...devItem, attachments: [...devItem.attachments, attachment], guest_material_count: devItem.guest_material_count + 1 }
       return devDelay(attachment)
     }

@@ -1,3 +1,21 @@
+<template name="arrival-notice">
+  <view wx:if="{{notice}}" class="arrival-notice arrival-notice--{{notice}}">
+    <view class="arrival-notice-main">
+      <view class="arrival-notice-icon" aria-hidden="true">
+        <image src="/assets/home-icons/{{notice === 'early' ? 'luggage-storage' : notice === 'late' ? 'self-checkin' : 'pre-arrival'}}-day.svg" />
+      </view>
+      <view class="arrival-notice-copy">
+        <text class="arrival-notice-title">{{notice === 'early' ? text.earlyTitle : notice === 'late' ? text.lateTitle : text.dayTitle}}</text>
+        <text class="arrival-notice-text">{{notice === 'early' ? text.earlyText : notice === 'late' ? text.lateText : text.dayText}}</text>
+      </view>
+    </view>
+    <view wx:if="{{notice === 'late'}}" class="arrival-notice-contacts">
+      <view><text class="arrival-notice-contact-label">{{text.phoneTitle}}</text><text class="arrival-notice-phone">18700997742</text></view>
+      <view><text class="arrival-notice-contact-label">{{text.wecom}}</text><image src="/assets/pre-arrival-wecom-contact.png" mode="widthFix" aria-label="{{text.wecom}}" show-menu-by-longpress="{{true}}" /></view>
+    </view>
+  </view>
+</template>
+
 <view class="page pre-arrival-page" style="{{pageStyle}}">
   <view class="page-head">
     <image class="brand-logo {{dark ? 'brand-logo-light' : ''}}" src="/assets/sifang-blue.png" mode="heightFix" />
@@ -25,7 +43,11 @@
         <text wx:if="{{form.countryCode === '+86'}}" class="field-hint">{{globalText.phone.mainlandHint}}</text>
       </view>
       <view wx:else class="field-block"><text class="field-label">{{text.email}}</text><input class="text-input" type="text" maxlength="200" value="{{form.contactValue}}" data-field="contactValue" bindinput="updateForm" /></view>
-      <view class="field-block"><text class="field-label">{{text.arrival}}</text><picker mode="time" value="{{form.arrivalTime}}" data-field="arrivalTime" bindchange="updateForm"><view class="picker-value">{{form.arrivalTime}}<text class="picker-arrow">⌄</text></view></picker></view>
+      <view class="field-block">
+        <text class="field-label">{{text.arrival}}</text>
+        <picker mode="time" value="{{form.arrivalTime}}" disabled="{{submitting}}" data-field="arrivalTime" bindchange="updateForm"><view class="picker-value">{{form.arrivalTime}}<text class="picker-arrow">⌄</text></view></picker>
+        <template is="arrival-notice" data="{{notice: notice, text: text}}" />
+      </view>
       <view class="field-block"><text class="field-label">{{text.bed}}</text>
         <radio-group class="bed-options" bindchange="changeBedPreference">
           <label class="bed-option"><radio value="upper" checked="{{form.bedPreference === 'upper'}}" color="#176BE8" /><text>{{text.upper}}</text></label>
@@ -41,13 +63,14 @@
   </view>
 
   <view wx:if="{{screen === 'result'}}" class="screen pre-arrival-result-screen">
-    <view class="success-symbol"><view class="success-check"></view></view>
-    <text class="screen-title">{{notice === 'early' ? text.earlyTitle : notice === 'late' ? text.lateTitle : text.success}}</text>
-    <text class="body-copy result-copy">{{notice === 'early' ? text.earlyText : notice === 'late' ? text.lateText : text.successText}}</text>
-    <view wx:if="{{notice === 'late'}}" class="late-contact-card">
-      <view><text class="field-label">{{text.phoneTitle}}</text><text class="contact-value">18700997742</text></view>
-      <view class="wecom-code"><text class="field-label">{{text.wecom}}</text><image src="/assets/pre-arrival-wecom-contact.png" mode="widthFix" /></view>
+    <view class="result-heading">
+      <view class="success-symbol" aria-hidden="true"><view class="success-check"></view></view>
+      <view>
+        <text class="screen-title">{{text.success}}</text>
+        <text class="result-time">{{text.arrival}} · <text class="keep-together">{{submittedArrivalTime}}</text></text>
+      </view>
     </view>
+    <template is="arrival-notice" data="{{notice: notice, text: text}}" />
     <view class="arrival-guide-card"><text class="section-heading-text">{{text.guideTitle}}</text><text class="guide-description">{{text.guideText}}</text><image wx:if="{{!guideImageFailed}}" class="arrival-guide-image" src="/assets/pre-arrival-daytime-guide.jpg" mode="widthFix" show-menu-by-longpress="{{true}}" bindtap="previewGuideImage" binderror="onGuideImageError" /><text wx:else class="guide-description">{{text.guideText}}</text><text wx:if="{{!guideImageFailed}}" class="guide-save-hint">{{text.guideSaveHint}}</text></view>
     <view class="destination-card">
       <text class="section-heading-text">{{text.mapTitle}}</text>

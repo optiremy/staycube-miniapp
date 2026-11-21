@@ -9,7 +9,8 @@ const { openHostelLocation } = require('../../utils/pre-arrival-map')
 const share = require('../../utils/share')
 const timeTheme = require('../../utils/time-theme')
 
-const DEFAULT_FORM = () => ({ guestName: '', contactMethod: 'phone', countryCode: DEFAULT_COUNTRY_CODE, contactValue: '', arrivalTime: '18:00', bedPreference: 'all', guestNote: '' })
+const DEFAULT_ARRIVAL_TIME = '18:00'
+const DEFAULT_FORM = () => ({ guestName: '', contactMethod: 'phone', countryCode: DEFAULT_COUNTRY_CODE, contactValue: '', arrivalTime: DEFAULT_ARRIVAL_TIME, bedPreference: 'all', guestNote: '' })
 
 Page(share.withShare('pages/pre-arrival/index', 'preArrival', {
   data: {
@@ -21,7 +22,8 @@ Page(share.withShare('pages/pre-arrival/index', 'preArrival', {
     form: DEFAULT_FORM(),
     errorText: '',
     submitting: false,
-    notice: '',
+    notice: arrivalNotice(DEFAULT_ARRIVAL_TIME),
+    submittedArrivalTime: '',
     guideImageFailed: false,
   },
 
@@ -68,7 +70,12 @@ Page(share.withShare('pages/pre-arrival/index', 'preArrival', {
   updateForm(event) {
     const field = event.currentTarget.dataset.field
     if (!['guestName', 'contactValue', 'arrivalTime', 'guestNote'].includes(field)) return
-    this.setData({ [`form.${field}`]: event.detail.value, errorText: '' })
+    const value = event.detail.value
+    if (field === 'arrivalTime') {
+      if (!this.data.submitting) this.setData({ 'form.arrivalTime': value, notice: arrivalNotice(value), errorText: '' })
+      return
+    }
+    this.setData({ [`form.${field}`]: value, errorText: '' })
   },
 
   changeContactMethod(event) {
@@ -104,10 +111,12 @@ Page(share.withShare('pages/pre-arrival/index', 'preArrival', {
       this.setData({ errorText: contactError })
       return
     }
+    const input = { requestId: this._submissionRequestId, locale: this.data.locale, ...this.data.form }
     this.setData({ submitting: true, errorText: '' })
     try {
-      await preArrivalApi.submit({ requestId: this._submissionRequestId, locale: this.data.locale, ...this.data.form })
-      this.setData({ screen: 'result', notice: arrivalNotice(this.data.form.arrivalTime) })
+      await preArrivalApi.submit(input)
+      this.setData({ screen: 'result', submittedArrivalTime: input.arrivalTime, notice: arrivalNotice(input.arrivalTime) })
+      wx.pageScrollTo({ scrollTop: 0, duration: 0 })
     } catch (error) {
       const text = this.data.text
       const message = error instanceof PreArrivalApiError && error.kind === 'validation' ? text.required : error instanceof PreArrivalApiError && error.kind === 'uncertain' ? text.uncertain : text.genericError
@@ -125,6 +134,6 @@ Page(share.withShare('pages/pre-arrival/index', 'preArrival', {
 
   newSubmission() {
     this._submissionRequestId = createRequestId()
-    this.setData({ screen: 'form', form: DEFAULT_FORM(), errorText: '', notice: '', guideImageFailed: false })
+    this.setData({ screen: 'form', form: DEFAULT_FORM(), errorText: '', notice: arrivalNotice(DEFAULT_ARRIVAL_TIME), submittedArrivalTime: '', guideImageFailed: false })
   },
 }))

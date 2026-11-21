@@ -17,10 +17,14 @@ const valid = {
 
 assert.strictEqual(arrivalNotice('05:59'), 'late')
 assert.strictEqual(arrivalNotice('06:00'), 'early')
-assert.strictEqual(arrivalNotice('09:59'), 'early')
-assert.strictEqual(arrivalNotice('10:00'), null)
-assert.strictEqual(arrivalNotice('22:29'), null)
+assert.strictEqual(arrivalNotice('10:59'), 'early')
+assert.strictEqual(arrivalNotice('11:00'), 'early')
+assert.strictEqual(arrivalNotice('13:59'), 'early')
+assert.strictEqual(arrivalNotice('14:00'), 'day')
+assert.strictEqual(arrivalNotice('22:29'), 'day')
 assert.strictEqual(arrivalNotice('22:30'), 'late')
+assert.strictEqual(arrivalNotice('00:00'), 'late')
+assert.strictEqual(arrivalNotice('24:00'), null)
 
 assert.strictEqual(validatePreArrival(valid), '')
 assert.match(validatePreArrival({ ...valid, contactValue: '1380013800' }), /11位/)
@@ -38,8 +42,9 @@ assert.match(validatePreArrival({ ...valid, bedPreference: 'window' }), /床位�
 assert.deepStrictEqual(Object.keys(copyData.locales).sort(), copyData.supportedLanguages.map((item) => item.locale).sort())
 copyData.supportedLanguages.forEach(({ locale }) => {
   const copy = copyData.locales[locale]
-  ;['title', 'name', 'contact', 'arrival', 'bed', 'submit', 'success', 'earlyTitle', 'lateTitle', 'guideTitle', 'mapTitle', 'destinationAddress', 'mapPrompt', 'openMap', 'mapOpenFailed', 'uncertain'].forEach((key) => assert.ok(copy[key], `${locale} is missing ${key}`))
+  ;['title', 'name', 'contact', 'arrival', 'bed', 'submit', 'success', 'earlyTitle', 'earlyText', 'dayTitle', 'dayText', 'lateTitle', 'guideTitle', 'mapTitle', 'destinationAddress', 'mapPrompt', 'openMap', 'mapOpenFailed', 'uncertain'].forEach((key) => assert.ok(copy[key], `${locale} is missing ${key}`))
 })
+assert.equal(copyData.locales['zh-CN'].earlyText, '早到旅客，可先按照提示自助寄存行李，14:00起可办理入住。')
 
 assert.ok(Math.abs(HOSTEL.latitude - 34.233516) < 0.00001, 'hostel latitude should be converted from BD-09 to GCJ-02')
 assert.ok(Math.abs(HOSTEL.longitude - 108.947541) < 0.00001, 'hostel longitude should be converted from BD-09 to GCJ-02')

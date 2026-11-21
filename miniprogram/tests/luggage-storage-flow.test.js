@@ -9,6 +9,9 @@ require(modulePath)
 
 assert.equal(copyData.locales['zh-CN'].editLabel, '完成寄存')
 assert.ok(Object.values(copyData.locales).every((copy) => copy.editLabel), 'all locales have a completion action')
+assert.equal(definition.data.claimTimeOptions[0], '11:00')
+assert.equal(definition.data.claimTimeOptions.at(-1), '22:30')
+assert.equal(definition.data.form.claim_time, '11:00')
 
 const page = {
   ...definition,
@@ -18,7 +21,7 @@ const page = {
     text: copyData.locales['zh-CN'],
     errorCopy: copyData.errorCopy['zh-CN'],
     form: {
-      guest_name: '张三', contact_method: 'phone', contact: '12345678901', claim_date: '2026-10-21', claim_time: '10:00',
+      guest_name: '张三', contact_method: 'phone', contact: '12345678901', claim_date: '2099-10-21', claim_time: '11:00',
       fee_acknowledged: true, claim_hours_acknowledged: true, unclaimed_policy_acknowledged: true,
       no_valuables_acknowledged: true, privacy_accepted: true,
     },
@@ -35,6 +38,13 @@ for (const phone of ['1380013800', '138001380000', '13800a38000', '12345678901']
 }
 page.data.form.contact = '13800138000'
 assert.equal(page.validate(), '')
+page.data.form.claim_time = '10:45'
+assert.equal(page.validate(), page.data.text.timeError)
+page.nextFormStep()
+assert.equal(page.data.errorText, page.data.text.timeError)
+page.data.form.claim_time = '11:00'
+page.nextFormStep()
+assert.equal(page.data.formStep, 1)
 
 const navigations = []
 const chooseCalls = []

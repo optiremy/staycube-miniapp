@@ -1,6 +1,7 @@
 <view class="page home-page" style="{{pageStyle}}">
+  <image class="pine tl" src="/assets/winter0.svg"/><image class="pine tr" src="/assets/winter1.svg"/><image class="pine bl" src="/assets/winter2.svg"/><image class="pine br" src="/assets/winter3.svg"/>
   <view class="page-head">
-    <image class="brand-logo {{dark ? 'brand-logo-light' : ''}}" src="/assets/sifang-blue.png" mode="heightFix" />
+    <image class="brand-logo brand-logo-light" src="/assets/sifang-blue.png" mode="heightFix" />
     <view class="head-spacer"></view>
     <language-switcher id="lang-switcher" locale="{{locale}}" bindchange="changeLocale" />
   </view>
@@ -18,7 +19,7 @@
       <text class="card-title">{{copy.home.title}}</text>
       <view class="service-list">
         <button wx:for="{{services}}" wx:key="key" class="service-open" data-path="{{item.path}}" bindtap="openService">
-          <image class="service-icon" src="/assets/home-icons/{{item.key}}-{{tone}}.svg" />
+          <image class="service-icon" src="/assets/home-icons/{{item.key}}-day.svg" />
           <text class="service-title">{{item.title}}</text>
           <text class="service-arrow">›</text>
         </button>

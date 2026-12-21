@@ -8,6 +8,7 @@
     "pages/unattended/index"
   ],
   "subPackages": [
+    { "root": "guide", "pages": ["index/index"] },
     {
       "root": "cleaning",
       "pages": [

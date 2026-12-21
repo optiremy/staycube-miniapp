@@ -1,0 +1,92 @@
+<view class="{{status === 'ready' && guide && index < 6 ? 'step-screen' : 'wrap'}}">
+  <image wx:if="{{status !== 'ready' || !guide || index >= 6}}" class="logo" mode="heightFix" src="/assets/sifang-blue.png" />
+  <view wx:if="{{status !== 'ready'}}" class="panel pad">
+    <view wx:if="{{status === 'loading'}}" class="heading">正在验证查看权限…</view>
+    <block wx:else>
+      <view class="heading">{{status === 'pending' ? '入住指引尚未就绪' : status === 'expired' || status === 'revoked' ? entry.guideExpired : status === 'renew' ? '请重新验证查看权限' : '暂时无法查看指引'}}</view>
+      <view class="copy">{{status === 'pending' ? '工作人员确认后，请在这里重新查看。' : status === 'offline' ? '网络已断开，请联网后重新查看。' : '请重新查看或联系工作人员。'}}</view>
+      <button class="primary" bindtap="loadGuide">{{entry.retry}}</button>
+      <button bindtap="home">{{entry.home}}</button>
+    </block>
+  </view>
+  <block wx:elif="{{guide}}">
+    <block wx:if="{{index < 6}}">
+      <scroll-view class="reader" scroll-y scroll-into-view="top-{{index}}" bindscroll="onGuideScroll">
+      <view class="wrap" id="top-{{index}}">
+        <image class="logo" mode="heightFix" src="/assets/sifang-blue.png" />
+      <view wx:if="{{index === 0}}" class="title">{{guide.copy ? guide.copy.thanks : '欢迎来到肆方空间。'}}</view>
+      <view class="progress" aria-label="指引进度，当前{{index === 0 ? '到达旅宿' : steps[index][0]}}">
+        <view wx:for="{{steps}}" wx:for-index="n" wx:key="*this" class="progress-node {{n < index ? 'done' : n === index ? 'current' : ''}}">
+          <view wx:if="{{n > 0}}" class="progress-line"></view>
+          <view class="progress-number">{{n < index ? '✓' : n + 1}}</view>
+          <text class="progress-name {{guide.copy ? 'progress-name-localized' : ''}}">{{n === 5 && guide.is_private_room ? navigation.progress[4] : navigation.progress[n]}}</text>
+        </view>
+      </view>
+      <view class="panel">
+        <view class="pad step-info">
+          <view class="heading"><text class="num">0{{index + 1}}</text>{{steps[index][0]}}</view>
+          <view wx:if="{{index === 0}}" class="copy">
+            <text wx:if="{{guide.copy}}">体育场站 D · {{guide.copy.arrivalNote}}</text>
+            <block wx:else>体育场站 D 出口，沿图示路线前往 A 座，乘电梯至 17 层。<text class="route-tip">（可以参考下面的图片指引）</text></block>
+          </view>
+          <block wx:elif="{{index === 1}}">
+            <view wx:if="{{guide.card_collected}}" class="copy">{{navigation.useCard}}</view>
+            <view wx:else class="copy">{{guide.copy ? guide.copy.password + ' ' + guide.copy.clear : '在门口键盘上输入开门密码，输入错误可按 * 清除。'}}</view>
+            <view wx:if="{{!guide.card_collected}}" class="value">{{guide.copy ? guide.copy.password : '开门密码'}}<text class="code">{{guide.door_code}}#</text></view>
+          </block>
+          <block wx:elif="{{index === 2}}">
+            <view class="copy">{{guide.copy ? guide.copy.slipperNote : '进入旅宿请务必更换室内拖鞋，请勿穿着室内拖鞋下楼。'}}</view>
+            <view class="value">{{guide.copy ? guide.copy.slipperLabel : '为你准备的拖鞋编号'}}<text>{{guide.slipper_number}}</text></view>
+          </block>
+          <block wx:elif="{{index === 3}}">
+            <view wx:if="{{!guide.copy}}" class="copy">获取与你的标签一致的房卡信封。</view>
+            <view class="value">{{guide.copy ? guide.copy.envelope : '房卡信封标签'}}<text>{{guide.envelope_label}}</text></view>
+            <view wx:if="{{guide.envelope_location}}" class="copy">领取位置 · {{guide.envelope_location}}</view>
+            <view class="copy">{{guide.copy ? guide.copy.cardNote : '领取房卡后，临时密码将失效，请务必随身携带房卡。'}}</view>
+          </block>
+          <block wx:elif="{{index === 4}}">
+            <view class="value">{{guide.copy ? guide.copy.room : '你的房间'}}<text>{{roomName}} {{guide.room_direction === 'left' ? (guide.copy ? '· ' + guide.copy.left : '· 位于左侧走廊') : guide.room_direction === 'right' ? (guide.copy ? '· ' + guide.copy.right : '· 位于右侧走廊') : ''}}</text></view>
+            <view class="copy">{{guide.copy ? guide.copy.facilities + ' · ' + guide.copy.right : '全性别独立隔间公共卫浴，洗衣烘干机；微波炉；公共冰箱；自助货架，均位于右侧走廊。'}}</view>
+          </block>
+          <block wx:else>
+            <view class="value bed-row">
+              <view>{{guide.bed_label ? (guide.copy ? guide.copy.bedLabel : '床位') : (guide.copy ? guide.copy.room : '房间')}}<text>{{roomLabel}}{{guide.bed_position ? ' · ' + guide.bed_position : ''}}</text></view>
+              <view wx:if="{{guide.locker_label}}" class="separate">{{guide.copy ? guide.copy.locker : '储物柜'}}<text>{{guide.locker_label}}</text></view>
+            </view>
+            <view wx:if="{{guide.locker_label}}" class="copy">{{guide.copy ? guide.copy.lockerNote : '使用房卡即可开启，储物柜内有为您准备的物品。'}}</view>
+          </block>
+        </view>
+        <button wx:if="{{imageFailed}}" bindtap="loadGuide">照片加载失败，点击重试</button>
+        <view wx:elif="{{photo}}" class="photo" bindtap="preview"><image src="{{photo}}" bindload="checkGuidePhoto" mode="widthFix" binderror="imageError"/><view wx:if="{{marker}}" class="marker" style="{{marker}}"></view></view>
+      </view>
+      </view>
+      </scroll-view>
+      <view class="dock">
+        <view wx:if="{{showPhotoHint && photo && !imageFailed}}" class="hint">{{navigation.scroll}}</view>
+        <view class="actions {{guide.copy ? 'actions-localized' : ''}}">
+          <view wx:if="{{confirmError}}" class="copy">{{confirmError}}</view>
+          <button wx:if="{{index > 0}}" class="back" bindtap="previous">{{navigation.back}}</button>
+          <button class="primary {{index === 0 ? 'solo' : ''}}" loading="{{confirming}}" disabled="{{confirming}}" bindtap="next">{{steps[index][1]}}</button>
+        </view>
+      </view>
+    </block>
+    <block wx:else>
+      <view class="panel finish">
+        <view class="night pad">
+          <image class="moon" mode="aspectFit" src="/guide/assets/moon.svg" />
+          <view class="title">{{guide.copy ? guide.copy.goodnight : '旅途辛苦了，祝好梦。'}}</view>
+          <view class="notes">
+            <view class="notes-title">{{navigation.reminders}}</view>
+            <view class="reminder"><text>01</text><view>{{guide.copy ? guide.copy.cardNote : '领取房卡后，临时密码将失效，请务必随身携带房卡。'}}</view></view>
+            <view class="reminder"><text>02</text><view>{{guide.copy ? guide.copy.nightQuiet : '夜间请轻声缓行，放轻声音与脚步。'}}</view></view>
+          </view>
+        </view>
+        <image wx:if="{{guide.welcome_image_url && !imageFailed}}" class="welcome-image" bindtap="previewWelcome" src="{{guide.welcome_image_url}}" mode="widthFix" binderror="imageError" aria-label="入住欢迎图片，{{roomLabel}}，拖鞋编号 {{guide.slipper_number}}" />
+        <button wx:elif="{{guide.welcome_image_url}}" bindtap="loadGuide">欢迎图片加载失败，点击重试</button>
+        <view wx:else class="pad">{{roomLabel}} · 拖鞋编号 {{guide.slipper_number}}</view>
+        <view class="review {{guide.copy ? 'review-localized' : ''}}"><button bindtap="routeAgain">{{navigation.routeAgain}}</button><button bindtap="restart">{{navigation.restart}}</button></view>
+      </view>
+      <button bindtap="previous">{{navigation.back}}</button>
+    </block>
+  </block>
+</view>

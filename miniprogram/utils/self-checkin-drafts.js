@@ -60,7 +60,7 @@ function listDrafts() {
       return {
         recordId,
         locale: draft.locale,
-        accessCode: /^\d{6}$/.test(String(draft.accessCode || '')) ? String(draft.accessCode) : '',
+        applicationId: draft.applicationId,
         guestName: String(form.guest_name || '').trim(),
         checkinDate: draft.checkinDate || '',
         step: Math.max(0, Math.min(4, Number(draft.step) || 0)),

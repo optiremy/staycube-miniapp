@@ -26,10 +26,12 @@ test('cloud function calls go to the gateway as an event and unwrap the function
   const { callPayment } = require('../utils/self-checkin-payment')
   const calls = []
   const answers = [{ statusCode: 200, body: '{"status":"other_available"}' }, { statusCode: 409, body: '{"code":"PAYMENT_ALREADY_PAID"}' }]
-  global.wx = { request(options) { calls.push(options); options.success({ statusCode: 200, data: { headers: {}, isBase64Encoded: false, ...answers[calls.length - 1] } }) } }
+  global.wx = { getStorageSync: () => ({ accessToken: 'wx-session', expiresAt: Date.now() + 60000 }),
+    request(options) { calls.push(options); options.success({ statusCode: 200, data: { headers: {}, isBase64Encoded: false, ...answers[calls.length - 1] } }) } }
   assert.deepEqual(await callPayment('switch', 'token-1'), { status: 'other_available' })
   assert.equal(calls[0].url, `${gateway}/v1/functions/self-checkin-payment`)
-  assert.equal(calls[0].header.Authorization, `Bearer ${config.cloudbasePublishableKey}`)
+  assert.equal(calls[0].header.Authorization, 'Bearer wx-session')
+  assert.equal(calls[0].data.headers.authorization, 'Bearer wx-session')
   assert.equal(calls[0].data.httpMethod, 'POST')
   assert.equal(calls[0].data.path, '/self-checkin-payment/switch')
   assert.deepEqual(JSON.parse(calls[0].data.body), { token: 'token-1' })

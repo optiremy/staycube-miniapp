@@ -17,6 +17,7 @@ async function run() {
     items: [{ id: 'no-smoking', title: 'Smoke only in the designated area', body: 'Smoking is prohibited indoors.' }],
   }
   global.wx = {
+    getStorageSync: () => ({ accessToken: 'wx-session', expiresAt: Date.now() + 60000 }),
     request(options) {
       requestOptions = options
       options.success({ statusCode: 200, data: responseData })
@@ -36,23 +37,23 @@ async function run() {
     assert.equal(context.rules_locale.clearLabel, englishRules.clearLabel)
 
     responseData = { state: 'active', context: { id: 'test-id', token: 'test-token', rules_locale: englishRules } }
-    const accessCodeContext = await selfCheckinApi.getPublicContextByAccessCode('123456', 'en-US')
-    assert.match(requestOptions.url, /lookup_self_checkin_public_context_by_access_code$/)
-    assert.deepEqual(requestOptions.data, { p_access_code: '123456', p_locale: 'en-US' })
-    assert.equal(accessCodeContext.context.rules_locale.locale, 'en-US')
+    const applicationContext = await selfCheckinApi.getMyContext('123456', 'en-US')
+    assert.match(requestOptions.url, /my_checkin_context$/)
+    assert.deepEqual(requestOptions.data, { p_application_id: '123456', p_locale: 'en-US' })
+    assert.equal(applicationContext.context.rules_locale.locale, 'en-US')
 
     responseData = [{ store_id: 'sifang', rules_locale: { ...englishRules, locale: 'zh-CN' } }]
     await assert.rejects(selfCheckinApi.getPublicEntryContext('en-US'), (error) => (
       error instanceof SelfCheckinApiError && error.kind === 'rules'
     ))
 
-    responseData = { state: 'expired', message: '该入住码已失效' }
-    const expired = await selfCheckinApi.getPublicContextByAccessCode('123456', 'en-US')
-    assert.deepEqual(expired, { state: 'expired', message: '该入住码已失效' })
-    assert.match(requestOptions.url, /lookup_self_checkin_public_context_by_access_code$/)
+    responseData = { state: 'expired', message: '登记已失效' }
+    const expired = await selfCheckinApi.getMyContext('123456', 'en-US')
+    assert.deepEqual(expired, { state: 'expired', message: '登记已失效' })
+    assert.match(requestOptions.url, /my_checkin_context$/)
 
     responseData = { state: 'active', context: { id: 'test-id', token: 'test-token', rules_locale: { ...englishRules, locale: 'zh-CN' } } }
-    await assert.rejects(selfCheckinApi.getPublicContextByAccessCode('123456', 'en-US'), (error) => (
+    await assert.rejects(selfCheckinApi.getMyContext('123456', 'en-US'), (error) => (
       error instanceof SelfCheckinApiError && error.kind === 'rules'
     ))
   } finally {

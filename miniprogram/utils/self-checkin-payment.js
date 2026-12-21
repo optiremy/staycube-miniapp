@@ -1,4 +1,4 @@
-const { requestGuest } = require('./guest-transport')
+const { request: requestGuest } = require('./checkin-session')
 
 async function callPayment(route, token, extra = {}) {
   try {

@@ -34,8 +34,8 @@ async function run() {
   assert.match(selfCheckinStyles, /\.deposit-qr-image\s*\{[^}]*width:\s*320rpx;[^}]*height:\s*320rpx;/s, 'deposit QR is also 320rpx square')
   assert.doesNotMatch(selfCheckinMarkup, /openQrShareMenu|openShareControl|show-menu-by-longpress|qr-save-button/, 'QRs no longer use the separate share API or an explicit save button')
   assert.match(selfCheckinMarkup, /wx:if="\{\{readingSeconds === 0\}\}" class="button-arrow"/, 'rules arrow is shown only after the reading countdown')
-  assert.match(selfCheckinMarkup, /class="keep-together">房间\/床位<\/text>/, 'room and bed stay together on the submitted screen')
-  assert.match(selfCheckinMarkup, /class="keep-together">联系我们<\/text>/, 'contact-us phrase stays together on the submitted screen')
+  assert.match(selfCheckinMarkup, /bindtap="openGuide"/, 'submitted guests can open their guide without subscribing')
+  assert.doesNotMatch(selfCheckinMarkup.split("screen === 'submitted'").pop().split('<block wx:else>')[0], /通过微信将开门密码/, 'the receipt does not promise delivery of the password via message')
   assert.match(luggageMarkup, /class="keep-together">联系前台<\/text>/, 'front-desk phrase stays together on the luggage result screen')
   assert.match(preArrivalMarkup, /class="arrival-guide-image"[^>]*show-menu-by-longpress="\{\{true\}\}"[^>]*bindtap="previewGuideImage"/, 'arrival guide supports native save and tap preview')
 

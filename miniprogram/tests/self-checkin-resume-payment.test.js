@@ -50,6 +50,14 @@ async function run() {
       },
       files: { signature: '/saved/signature.png' },
     }
+    page.startRuleTimer = () => {}
+    await page.restoreDraft(page.data.context, { ...draft, state: { ...draft.state, rulesFinalConfirmed: false } })
+    assert.ok(page.data.step < 3)
+    await page.restoreDraft(page.data.context, { ...draft, files: {} })
+    assert.equal(page.data.step, 2)
+    await page.restoreDraft(page.data.context, { ...draft, state: { ...draft.state, docTypeConfirmed: false } })
+    assert.equal(page.data.step, 3)
+    assert.equal(page.data.docTypeConfirmed, false)
     await page.restoreDraft(page.data.context, draft)
     assert.equal(page.data.step, 4)
     assert.equal(page.data.signatureLocalPath, '/saved/signature.png')

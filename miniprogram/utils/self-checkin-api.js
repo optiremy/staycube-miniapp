@@ -1,6 +1,6 @@
 const testMode = require('./test-mode')
 const { normalizeRules } = require('./self-checkin-flow')
-const { requestGuest, uploadGuestFile } = require('./guest-transport')
+const { request: requestGuest, upload: uploadGuestFile } = require('./checkin-session')
 
 class SelfCheckinApiError extends Error {
   constructor(kind, message, statusCode) {
@@ -29,6 +29,21 @@ function normalizeRulesForLocale(value, locale) {
   return rules
 }
 
+async function readContext(path, body, locale) {
+  const data = await request(path, body)
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new SelfCheckinApiError('service', 'invalid public context')
+  if (data.state === 'not_found') return { state: 'not_found' }
+  if (data.state === 'expired') return { state: 'expired', message: '登记已失效' }
+  const row = data.context
+  if (data.state !== 'active' || !row || typeof row.id !== 'string' || typeof row.token !== 'string') throw new SelfCheckinApiError('service', 'invalid public context')
+  try {
+    row.rules_locale = normalizeRulesForLocale(row.rules_locale, locale)
+  } catch {
+    throw new SelfCheckinApiError('rules', 'invalid rules context')
+  }
+  return { state: 'active', context: row }
+}
+
 const selfCheckinApi = {
   async getPublicEntryContext(locale) {
     const data = await request('/rest/v1/rpc/get_self_checkin_public_entry_context', { p_locale: locale })
@@ -42,23 +57,16 @@ const selfCheckinApi = {
     return { ...row, locale }
   },
 
-  async getPublicContextByAccessCode(accessCode, locale) {
+  getPublicContextByAccessCode(code, locale) {
+    return readContext('/rest/v1/rpc/lookup_self_checkin_public_context_by_access_code', { p_access_code: code, p_locale: locale }, locale)
+  },
+
+  async getMyContext(applicationId, locale) {
     const body = {
-      p_access_code: accessCode,
+      p_application_id: applicationId,
       p_locale: locale,
     }
-    const data = await request('/rest/v1/rpc/lookup_self_checkin_public_context_by_access_code', body)
-    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new SelfCheckinApiError('service', 'invalid public context')
-    if (data.state === 'not_found') return { state: 'not_found' }
-    if (data.state === 'expired') return { state: 'expired', message: '该入住码已失效' }
-    const row = data.context
-    if (data.state !== 'active' || !row || typeof row.id !== 'string' || typeof row.token !== 'string') throw new SelfCheckinApiError('service', 'invalid public context')
-    try {
-      row.rules_locale = normalizeRulesForLocale(row.rules_locale, locale)
-    } catch {
-      throw new SelfCheckinApiError('rules', 'invalid rules context')
-    }
-    return { state: 'active', context: row }
+    return readContext('/rest/v1/rpc/my_checkin_context', body, locale)
   },
 
   uploadGuestSignature(recordId, filePath, uploadId = Date.now()) {

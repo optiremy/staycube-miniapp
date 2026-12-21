@@ -6,18 +6,35 @@
     <language-switcher id="lang-switcher" wx:if="{{screen !== 'submitted'}}" locale="{{locale}}" locked="{{screen === 'form' || screen === 'loading'}}" bindchange="changeLocale" />
   </view>
 
-  <view wx:if="{{screen === 'code'}}" class="screen code-screen">
-    <text class="screen-title">{{text.accessCodeTitle}}</text>
-    <text class="body-copy">{{text.accessCodeIntro}}</text>
-    <view class="field-block code-field">
-      <text class="field-label">{{text.accessCodeLabel}}</text>
-      <input class="code-input" type="number" maxlength="6" focus="{{true}}" value="{{accessCode}}" placeholder="{{text.accessCodePlaceholder}}" placeholder-class="placeholder" bindinput="changeCode" />
-    </view>
-    <text wx:if="{{errorText}}" class="inline-error">{{errorText}}</text>
-    <view class="code-actions">
-      <button class="secondary-button code-action-button" bindtap="returnHome">{{globalText.common.back}}</button>
-      <button class="primary-button code-action-button {{loading ? 'is-button-disabled' : ''}}" loading="{{loading}}" disabled="{{loading}}" bindtap="submitCode"><text class="button-label">{{loading ? text.accessCodeChecking : text.enterFlowLabel}}</text><text class="button-arrow">→</text></button>
-    </view>
+  <view wx:if="{{screen === 'eligibility'}}" class="screen">
+    <text class="screen-title">{{entry.arrivalDate}}</text>
+    <picker mode="date" value="{{plannedDate}}" bindchange="selectPlannedDate">
+      <view class="text-input">{{plannedDate}}</view>
+    </picker>
+    <view wx:if="{{errorText}}" class="body-copy">{{errorText}}</view>
+    <button class="primary-button" bindtap="startApplication">{{entry.start}}</button>
+    <button class="text-button" bindtap="returnHome">{{entry.home}}</button>
+  </view>
+
+  <view wx:if="{{screen === 'invitation'}}" class="screen">
+    <view class="body-copy">{{closed ? entry.closed : entry.digits}}</view>
+    <input bindinput="inputInvitation" class="text-input" type="number" maxlength="6" placeholder="{{entry.digits}}" />
+    <view wx:if="{{errorText}}" class="body-copy">{{errorText}}</view>
+    <button class="primary-button" bindtap="continueInvitation">{{entry.invite}}</button>
+    <button class="text-button" bindtap="returnHome">{{entry.home}}</button>
+  </view>
+
+  <view wx:if="{{screen === 'noBooking'}}" class="screen">
+    <text class="screen-title">{{entry.noBooking}}</text>
+    <view class="body-copy">{{entry.checkBooking}}</view>
+    <button class="primary-button" bindtap="showQualification">{{entry.start}}</button>
+    <button class="text-button" bindtap="returnHome">{{entry.home}}</button>
+  </view>
+
+  <view wx:if="{{screen === 'entryError'}}" class="screen error-screen">
+    <text class="screen-title">{{entry.error}}</text>
+    <button class="primary-button" bindtap="beginEntry">{{entry.retry}}</button>
+    <button class="text-button" bindtap="returnHome">{{entry.home}}</button>
   </view>
 
   <view wx:if="{{screen === 'loading'}}" class="screen loading-screen">
@@ -29,31 +46,32 @@
     <view class="status-symbol status-warn">!</view>
     <text class="screen-title">{{lookupErrorTitle}}</text>
     <text class="body-copy">{{lookupErrorMessage}}</text>
-    <button class="primary-button" bindtap="retryLookup"><text class="button-label">{{lookupRetryLabel}}</text><text class="button-arrow">↻</text></button>
-    <button wx:if="{{lookupErrorKind !== 'expired' && lookupErrorKind !== 'code'}}" class="text-button" bindtap="returnToCode">{{text.backToCode}}</button>
+    <button class="primary-button" bindtap="retryLookup"><text class="button-label">{{publicEntry ? entry.retry : lookupRetryLabel}}</text><text class="button-arrow">↻</text></button>
+    <button wx:if="{{publicEntry || (lookupErrorKind !== 'expired' && lookupErrorKind !== 'code')}}" class="text-button" bindtap="returnHome">{{publicEntry ? entry.home : text.backToCode}}</button>
   </view>
 
   <view wx:if="{{screen === 'form'}}" class="screen form-screen">
     <view class="form-intro">
-      <view class="section-index">{{step < 9 ? '0' + (step + 1) : step + 1}} <text class="section-suffix"> / 05</text></view>
+      <view class="section-index">{{'0' + ((publicEntry && step > 2 ? 7 - step : step) + 1)}} <text class="section-suffix"> / 05</text></view>
       <text class="body-copy">{{text.intro}}</text>
     </view>
     <view class="step-track" aria-label="{{text.stepsAriaLabel}}">
-      <view wx:for="{{text.stepTitles}}" wx:key="index" class="step-track-item {{index <= step ? 'is-active' : ''}}">
-        <view class="step-dot">{{index < step ? '✓' : index + 1}}</view>
-        <text class="step-name">{{item}}</text>
+      <view wx:for="{{text.stepTitles}}" wx:key="index" class="step-track-item {{index <= (publicEntry && step > 2 ? 7 - step : step) ? 'is-active' : ''}}">
+        <view class="step-dot">{{index < (publicEntry && step > 2 ? 7 - step : step) ? '✓' : index + 1}}</view>
+        <text class="step-name">{{publicEntry && index > 2 ? text.stepTitles[7 - index] : item}}</text>
       </view>
     </view>
 
     <view wx:if="{{step === 0}}" class="step-content">
+      <view wx:if="{{returnReason}}" class="review-return"><view>{{entry.returned}}</view><text>{{returnReason}}</text></view>
       <view class="section-heading"><text>{{text.basicSectionTitle}}</text></view>
-      <view class="field-block"><text class="field-label">{{text.guestNameLabel}}</text><input class="text-input" value="{{form.guest_name}}" disabled /><text class="hint-copy">{{form.guest_name ? text.nameCorrectionHint : text.nameMissingError}}</text></view>
-      <view class="field-block"><text class="field-label">{{locale === 'zh-CN' ? globalText.contact.phone : globalText.contact.method}}</text>
-        <radio-group wx:if="{{locale !== 'zh-CN'}}" class="checkin-contact-options" aria-label="{{globalText.contact.method}}" bindchange="updateContactMethod">
+      <view class="field-block"><text class="field-label">{{text.guestNameLabel}}</text><input class="text-input" disabled="{{!publicEntry}}" value="{{form.guest_name}}" data-field="guest_name" bindinput="updateForm" placeholder="{{entry.name}}" /></view>
+      <view class="field-block"><text class="field-label">{{publicEntry || locale === 'zh-CN' ? globalText.contact.phone : globalText.contact.method}}</text>
+        <radio-group wx:if="{{!publicEntry && locale !== 'zh-CN'}}" class="checkin-contact-options" aria-label="{{globalText.contact.method}}" bindchange="updateContactMethod">
           <label class="checkin-contact-option"><radio value="phone" checked="{{form.contact_method === 'phone'}}" color="#176BE8" /><text>{{globalText.contact.phone}}</text></label>
           <label class="checkin-contact-option"><radio value="email" checked="{{form.contact_method === 'email'}}" color="#176BE8" /><text>{{globalText.contact.email}}</text></label>
         </radio-group>
-        <block wx:if="{{locale === 'zh-CN' || form.contact_method === 'phone'}}">
+        <block wx:if="{{publicEntry || locale === 'zh-CN' || form.contact_method === 'phone'}}">
           <view class="phone-row">
             <picker mode="selector" range="{{countryCodes}}" bindchange="updateCountryCode"><view class="country-code">{{form.country_code}}<text class="country-code-arrow">▼</text></view></picker>
             <input class="text-input phone-number-input" aria-label="{{globalText.contact.phoneLabel}}" value="{{form.contact}}" data-field="contact" bindinput="updateForm" type="number" maxlength="{{form.country_code === '+86' ? 11 : 15}}" />
@@ -93,6 +111,9 @@
     <button class="text-button clear-button {{!signatureReady ? 'is-button-disabled' : ''}}" disabled="{{!signatureReady}}" bindtap="clearSignature">{{rules.clearLabel}}</button>
     </view>
 
+    <view wx:if="{{policeRetry && returnReason}}" class="review-return">
+      <view>{{documentType === 'passport' ? '请重新上传护照资料' : '请重新填写公安验证码'}}</view><text>{{returnReason}}</text>
+    </view>
     <view wx:if="{{step === 3 && !docTypeConfirmed}}" class="step-content document-type-step">
       <text class="document-type-title">{{globalText.documentType.title}}</text>
       <view class="document-choice {{documentType === 'mainland_id' ? 'is-selected' : ''}}" data-type="mainland_id" bindtap="selectDocumentType">
@@ -108,6 +129,7 @@
     <view wx:if="{{step === 3 && docTypeConfirmed && documentType === 'mainland_id'}}" class="step-content">
       <view class="section-heading"><text>{{text.policeSectionTitle}}</text></view>
       <text class="body-copy section-copy">{{text.policeDescription}}</text>
+      <text class="hint-copy">{{entry.policeExpiry}}</text>
       <view class="qr-panel">
         <text class="qr-title">{{text.policeQrTitle}}</text>
         <image class="qr-image" src="/assets/police-registration-qr.png" mode="aspectFit" data-path="/assets/police-registration-qr.png" bindtap="previewQrImage" />
@@ -133,16 +155,16 @@
 
     <view wx:if="{{step === 4}}" class="step-content">
       <view class="section-heading"><text>{{text.depositSectionTitle}}</text></view>
-      <text class="body-copy section-copy">{{paymentChannel === 'wechat' ? paymentCopy.description : text.depositDescription}}</text>
+      <text wx:if="{{!hasProof}}" class="body-copy section-copy">{{paymentChannel === 'wechat' ? paymentCopy.description : text.depositDescription}}</text>
       <view wx:if="{{paymentChannel === 'wechat'}}" class="payment-choice">
         <button class="primary-button" disabled="{{paymentBusy || paymentStatus === 'paid'}}" loading="{{paymentBusy}}" bindtap="payDeposit">{{paymentStatus === 'paid' ? paymentCopy.paid : paymentCopy.pay}}</button>
         <button wx:if="{{paymentStatus === 'pending' || paymentStatus === 'uncertain'}}" class="secondary-button photo-button" disabled="{{paymentBusy}}" bindtap="checkPaymentStatus">{{paymentCopy.status}}</button>
         <button class="secondary-button photo-button" disabled="{{paymentBusy}}" bindtap="useOtherPayment">{{paymentCopy.other}}</button>
       </view>
       <view wx:if="{{paymentChannel === 'other'}}" class="payment-choice">
-        <button wx:if="{{paymentAvailable}}" class="secondary-button photo-button" bindtap="chooseWechatPayment">{{paymentCopy.wechat}}</button>
+        <button wx:if="{{paymentAvailable && !hasProof}}" class="secondary-button photo-button" bindtap="chooseWechatPayment">{{paymentCopy.wechat}}</button>
       </view>
-      <view wx:if="{{paymentChannel === 'other'}}" class="qr-panel deposit-qr-panel">
+      <view wx:if="{{paymentChannel === 'other' && !hasProof}}" class="qr-panel deposit-qr-panel">
         <text class="qr-title">{{text.depositQrTitle}}</text>
         <image class="deposit-qr-image" src="/assets/self-checkin-deposit.png" mode="aspectFit" data-path="/assets/self-checkin-deposit.png" bindtap="previewQrImage" />
         <text class="qr-instruction">{{text.depositQrInstruction}}</text>
@@ -150,28 +172,39 @@
       </view>
       <view wx:if="{{paymentChannel === 'other'}}" class="field-block payment-field"><text class="field-label">{{depositCopy.title}}</text>
         <view wx:if="{{depositProofPhoto}}" class="photo-preview payment-preview" data-path="{{depositProofPhoto}}" bindtap="previewPhoto"><image class="preview-image" src="{{depositProofPhoto}}" mode="aspectFill" /></view>
-        <text wx:else class="empty-upload">{{depositCopy.empty}}</text>
-        <button class="secondary-button photo-button" data-kind="depositProof" bindtap="choosePhoto">{{depositProofPhoto ? depositCopy.replace : depositCopy.upload}}</button>
+        <text wx:else class="empty-upload">{{hasProof ? entry.savedProof : depositCopy.empty}}</text>
+        <button class="secondary-button photo-button" data-kind="depositProof" bindtap="choosePhoto">{{depositProofPhoto || hasProof ? depositCopy.replace : depositCopy.upload}}</button>
       </view>
       <text wx:if="{{paymentChannel === 'other'}}" class="hint-copy">{{depositCopy.selected}}</text>
     </view>
 
+    <button wx:if="{{publicEntry && canAbandon && !policeRetry && !submissionUncertain && paymentStatus !== 'paid'}}" class="text-button entry-option" disabled="{{submitting || paymentBusy}}" bindtap="abandonApplication">{{entry.abandon}}</button>
     <text wx:if="{{errorText}}" class="inline-error">{{errorText}}</text>
     <view class="bottom-spacer"></view>
     <view wx:if="{{step !== 1}}" class="form-footer">
-      <button wx:if="{{step === 0}}" class="secondary-button footer-back" bindtap="returnToCode">{{text.backLabel}}</button>
+      <button wx:if="{{step === 0 || policeRetry}}" class="secondary-button footer-back" bindtap="returnHome">{{text.backLabel}}</button>
       <button wx:else class="secondary-button footer-back" bindtap="goBack">{{text.previousStepLabel}}</button>
-      <button wx:if="{{step < 4}}" class="primary-button footer-next" bindtap="goNext"><text class="button-label">{{text.nextStepLabel}}</text><text class="button-arrow">→</text></button>
+      <button wx:if="{{policeRetry}}" class="primary-button footer-next" loading="{{submitting}}" disabled="{{submitting}}" bindtap="replacePoliceCode">{{text.submitLabel}}</button>
+      <button wx:elif="{{publicEntry ? (step !== 3 || !docTypeConfirmed) : step < 4}}" class="primary-button footer-next" bindtap="goNext"><text class="button-label">{{text.nextStepLabel}}</text><text class="button-arrow">→</text></button>
       <button wx:else class="primary-button footer-next {{submitting ? 'is-button-disabled' : ''}}" loading="{{submitting}}" disabled="{{submitting}}" bindtap="submitCheckin"><text class="button-label">{{submitting ? text.submittingLabel : text.submitLabel}}</text><text class="button-arrow">→</text></button>
     </view>
   </view>
 
   <view wx:if="{{screen === 'submitted'}}" class="screen submitted-screen">
+    <block wx:if="{{publicEntry}}">
+    <text class="screen-title">{{guideExpired ? entry.guideExpired : guideReady ? entry.guideReady : reviewed ? entry.preparing : entry.submitted}}</text>
+    <button wx:if="{{!guideReady}}" class="primary-button entry-option" bindtap="beginEntry">{{entry.checkStatus}}</button>
+    <button wx:else class="primary-button entry-option" bindtap="openGuide">{{entry.guide}}</button>
+    <button wx:if="{{templates.ready && !guideReady && !guideExpired}}" class="text-button entry-option" disabled="{{subscribing || readySubscribed}}" bindtap="subscribe" data-event="ready">{{readySubscribed ? entry.subscribed : entry.ready}}</button>
+    <button class="text-button entry-option" bindtap="returnHome">{{entry.home}}</button>
+    </block>
+    <block wx:else>
     <view class="status-pill"><view class="status-dot"></view>{{text.submittedTitle}}</view>
     <text wx:if="{{locale === 'zh-CN'}}" class="body-copy submitted-message">前台将在确认信息后，通过微信将开门密码、<text class="keep-together">房间/床位</text>、拖鞋编号等信息发送给您。</text>
     <text wx:else class="body-copy submitted-message">{{text.submittedMessage}}</text>
     <text wx:if="{{locale === 'zh-CN'}}" class="body-copy small-copy submitted-notice">请留意微信消息。如有疑问，请在入住当日 22:30 前<text class="keep-together">联系我们</text>。</text>
     <text wx:else class="body-copy small-copy submitted-notice">{{text.submittedNotice}}</text>
+    </block>
   </view>
 
   <view class="page-foot"><text>Powered by stayCube</text></view>

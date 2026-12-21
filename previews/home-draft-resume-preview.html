@@ -70,9 +70,9 @@
           <div class="sheet-head"><div><h2>继续未完成的登记？</h2><p class="sheet-intro">发现一份最近编辑的自助入住登记草稿。</p></div><button class="close" aria-label="暂不继续">×</button></div>
           <article class="draft">
             <div class="draft-top"><div><div class="draft-name">张女士</div><div class="draft-meta">入住日期：2026年10月23日<br>入住码：826314　上次填写：今天 14:26</div></div><span class="badge">第 5 步 · 押金</span></div>
-            <div class="draft-actions"><button class="continue">继续登记　→</button><button class="delete">删除</button></div>
+            <div class="draft-actions"><button class="continue">继续登记　→</button><button class="delete" onclick="if(confirm('放弃后将清除本次填写的信息，不影响住宿订单。确定放弃吗？'))this.closest('article').remove()">放弃申请</button></div>
           </article>
-          <article class="draft"><div class="draft-top"><div><div class="draft-name">李先生</div><div class="draft-meta">入住日期：2026年10月24日<br>入住码：395174　上次填写：今天 13:10</div></div><span class="badge">第 2 步 · 须知</span></div><div class="draft-actions"><button class="continue">继续登记　→</button><button class="delete">删除</button></div></article>
+          <article class="draft"><div class="draft-top"><div><div class="draft-name">李先生</div><div class="draft-meta">入住日期：2026年10月24日<br>入住码：395174　上次填写：今天 13:10</div></div><span class="badge">第 2 步 · 须知</span></div><div class="draft-actions"><button class="continue">继续登记　→</button><button class="delete" onclick="if(confirm('放弃后将清除本次填写的信息，不影响住宿订单。确定放弃吗？'))this.closest('article').remove()">放弃申请</button></div></article>
           <button class="delete" style="display:block;width:100%;margin-top:5px">暂不继续</button>
         </section>
       </div>

@@ -1,3 +1,7 @@
+const auth = require('../../utils/cloudbase-auth')
+const progress = require('../../utils/checkin-progress')
+const session = require('../../utils/checkin-session')
+const entryCopy = require('../../data/checkin-entry-copy')
 const copyData = require('../../data/self-checkin-copy')
 const stayTicket = require('../../utils/stay-ticket')
 const paymentCopies = require('../../data/self-checkin-payment-copy')
@@ -10,7 +14,6 @@ const paymentApi = require('../../utils/self-checkin-payment')
 const {
   normalizeAccessCode,
   getSelfCheckinContactFields,
-  isSixDigitCode,
   validateSelfCheckinStep,
   buildSelfCheckinPayload,
 } = require('../../utils/self-checkin-flow')
@@ -26,7 +29,10 @@ const nativePaymentEnabled = appConfig.nativePaymentEnabled === true
 
 Page(share.withShare('pages/index/index', 'checkin', {
   data: {
-    screen: 'code',
+    screen: 'loading',
+    entry: entryCopy('zh-CN'),
+    templates: {},
+    publicEntry: false,
     locale: 'zh-CN',
     globalText: globalCopy['zh-CN'],
     countryCodes: COUNTRY_CODES,
@@ -40,7 +46,6 @@ Page(share.withShare('pages/index/index', 'checkin', {
     lookupErrorTitle: '',
     lookupErrorMessage: '',
     lookupRetryLabel: '',
-    accessCode: '',
     testMode: testModeConfig.enabled,
     errorText: '',
     loading: false,
@@ -82,21 +87,132 @@ Page(share.withShare('pages/index/index', 'checkin', {
     this._uploaded = {}
     this._uploadIds = { signature: Date.now(), passport: Date.now(), 'visa-or-entry': Date.now(), deposit: Date.now() }
     this._draftTargetId = options && options.draft ? String(options.draft) : ''
-    const scene = options && options.scene ? decodeURIComponent(options.scene) : ''
-    const code = normalizeAccessCode((options && options.code) || scene)
     // 草稿按登记时的语言恢复（入住须知按语言下发）；其他情况用全局语言。
     const queryLocale = options && options.locale && locales.includes(options.locale) ? options.locale : ''
     const locale = queryLocale || appLocale.getLocale()
-    if (this._draftTargetId) {
-      this.setData({ ...this.localeData(queryLocale || 'zh-CN'), screen: 'loading' }, () => this.resumeTargetDraft())
-      return
+    this._entryOptions = options || {}
+    this.setData({ ...this.localeData(locale), screen: 'loading' }, () => this.beginEntry())
+  },
+
+  showQualification() {
+    this._entryOptions = {}
+    this._draftTargetId = ''
+    this.setData({ screen: 'eligibility', errorText: '',
+      plannedDate: new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) })
+  },
+
+  selectPlannedDate(event) {
+    this.setData({ plannedDate: event.detail.value, errorText: '' })
+  },
+
+  startApplication() {
+    this._startRequested = true
+    return this.beginEntry()
+  },
+
+  async beginEntry() {
+    if (this._entering) return
+    this._entering = true
+    this.setData({ screen: 'loading' })
+    try {
+      const options = this._entryOptions
+      const draft = this._draftTargetId && selfCheckinDrafts.getDraft(this._draftTargetId)
+      if (this._draftTargetId && !draft) throw new Error('DRAFT_MISSING')
+      if (!options.applicationId && !draft?.applicationId && !draft?.publicEntry &&
+          (draft?.accessCode || options.invitation || options.code || options.scene || this._invite)) {
+        const code = this._invite || options.code || decodeURIComponent(options.scene || '')
+        if (/^[0-9]{6}$/.test(code)) return await this.verifyInvitation(code)
+        this.setData({ screen: 'invitation' })
+        return
+      }
+      if (draft && (!draft.publicEntry || !draft.applicationId)) throw new Error('APPLICATION_NOT_FOUND')
+      const applicationId = draft?.applicationId || options.applicationId
+      const start = !applicationId && this._startRequested
+      this._startRequested = false
+      const result = await session.application(start ? 'start' : 'status',
+        applicationId ? { applicationId } : start ? { plannedDate: this.data.plannedDate } : {})
+      if (!applicationId && result.status === 'none') {
+        this.setData({ screen: 'eligibility', errorText: '',
+          plannedDate: this.data.plannedDate || new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) })
+        return
+      }
+      if (!result.applicationId || (applicationId && applicationId !== result.applicationId)) throw new Error('APPLICATION_NOT_FOUND')
+      this._owner = auth.read()?.sub
+      this._recordId = result.recordId
+      if (!this._recordId || (this._draftTargetId && this._draftTargetId !== result.recordId)) throw new Error('RECORD_MISMATCH')
+      progress.update(result)
+      this._previousProof = result.previousProof || ''
+      this.setData({ canAbandon: result.status === 'draft' && !result.returnReason && !result.started,
+        returnReason: result.returnReason || '', hasProof: !!result.previousProof, policeRetry: false,
+        publicEntry: true, applicationId: result.applicationId, templates: result.templates || {} })
+      if (options.event === 'pending' && options.applicationId === result.applicationId && !this._opened) {
+        this._opened = true
+        session.application('opened', { applicationId, event: 'pending' }).catch(() => {})
+      }
+      if (['police_retry', 'passport_retry'].includes(result.status)) {
+        this.setData({ screen: 'form', step: 3, documentType: result.status === 'passport_retry' ? 'passport' : 'mainland_id',
+          docTypeConfirmed: true, documentCorrection: !!result.documentCorrection,
+          policeRetry: true, form: { police_code: '', police_completed_confirmed: false } })
+        return
+      }
+      if (result.status === 'no_booking') {
+        selfCheckinDrafts.removeDraft(result.recordId)
+        this.setData({ screen: 'noBooking' })
+        return
+      }
+      if (['submitted', 'ready', 'done'].includes(result.status)) {
+        selfCheckinDrafts.removeDraft(result.recordId)
+        if (result.status === 'done' && !result.guideAvailable && !result.guideExpired) {
+          this.returnHome()
+          return
+        }
+        this.setData({ screen: 'submitted', guideReady: !!result.guideAvailable, reviewed: !!result.reviewed, guideExpired: !!result.guideExpired })
+        return
+      }
+      if (result.status !== 'draft') throw new Error('APPLICATION_INVALID')
+      const savedDraft = selfCheckinDrafts.getDraft(result.recordId)
+      this._draftTargetId = savedDraft?.applicationId === result.applicationId ? result.recordId : ''
+      if (this._draftTargetId && locales.includes(savedDraft.locale)) this.setData(this.localeData(savedDraft.locale))
+      await this.loadContext(false)
+    } catch (error) {
+      const reason = this.data.entry.eligibility[error.data?.code]
+      if (reason) {
+        this.setData({ screen: 'eligibility', errorText: reason })
+        return
+      }
+      const closed = !this._draftTargetId && !this._entryOptions?.applicationId && error.data?.code === 'ENTRY_CLOSED'
+      this.setData({ screen: closed ? 'invitation' : 'entryError', closed })
+    } finally {
+      this._entering = false
     }
-    this.setData({ ...this.localeData(locale), screen: 'code', accessCode: code && isSixDigitCode(code) ? code : '' })
+  },
+
+  openGuide() {
+    const id = this.data.applicationId
+    if (id) wx.navigateTo({ url: '/guide/index/index?applicationId=' + encodeURIComponent(id) })
+  },
+
+  async subscribe(event) {
+    if (this.data.subscribing) return
+    const type = event.currentTarget.dataset.event
+    const template = this.data.templates[type]
+    if (!template || !this.data.applicationId || this.data[type + 'Subscribed']) return
+    this.setData({ subscribing: true })
+    try {
+      const accepted = await session.subscribe(this.data.applicationId, type, template)
+      this.setData({ [type + 'Subscribed']: accepted })
+      wx.showToast({ title: accepted ? this.data.entry.subscribed : this.data.entry.declined, icon: 'none' })
+    } catch {
+      wx.showToast({ title: this.data.entry.declined, icon: 'none' })
+    } finally {
+      this.setData({ subscribing: false })
+    }
   },
 
   localeData(locale) {
     return {
       locale,
+      entry: entryCopy(locale),
       text: copyData.locales[locale],
       globalText: globalCopy[locale],
       foreignCopy: copyData.foreignDocuments[locale],
@@ -106,16 +222,25 @@ Page(share.withShare('pages/index/index', 'checkin', {
     }
   },
 
-  // 只在输入入住码/查询失败页可切换；进入登记后入住须知已按语言加载。
+  // 只在加载失败页可切换；进入登记后入住须知已按语言加载。
   changeLocale(event) {
     const locale = event.detail.locale
-    if (!locales.includes(locale) || !['code', 'lookupError'].includes(this.data.screen)) return
+    if (!locales.includes(locale) || !['entryError', 'lookupError', 'invitation', 'eligibility'].includes(this.data.screen)) return
     const update = { ...this.localeData(locale), errorText: '' }
     if (this.data.screen === 'lookupError') {
       const copy = update.lookupCopy && update.lookupCopy[this.data.lookupErrorKind]
       if (copy) Object.assign(update, { lookupErrorTitle: copy.title, lookupErrorMessage: copy.message, lookupRetryLabel: copy.retryLabel })
     }
     this.setData(update)
+  },
+
+  abandonApplication() {
+    if (!this.data.canAbandon || this.data.screen !== 'form' || !this.data.publicEntry || this.data.policeRetry) return
+    return require('../../utils/abandon-checkin')(this, this.data.applicationId, this._recordId, () => {
+      this._abandoned = true
+      clearTimeout(this.draftSaveTimer)
+      this.returnHome()
+    })
   },
 
   returnHome() {
@@ -147,6 +272,12 @@ Page(share.withShare('pages/index/index', 'checkin', {
   },
 
   onShow() {
+    if (this._owner && auth.read()?.sub !== this._owner) {
+      this.stopRuleTimer()
+      this.setData({ screen: 'loading', context: null, form: {} })
+      wx.reLaunch({ url: '/pages/home/index' })
+      return
+    }
     this.setData(timeTheme.themeData())
     if (this.data.step === 1 && this.data.screen === 'form') this.startRuleTimer()
     if (this.data.step === 4 && this.data.screen === 'form' && this.data.paymentChannel === 'wechat' && !this.data.testMode) this.refreshPaymentStatus()
@@ -162,97 +293,62 @@ Page(share.withShare('pages/index/index', 'checkin', {
     this.persistDraftSnapshot()
   },
 
-  resumeTargetDraft() {
-    const draft = selfCheckinDrafts.getDraft(this._draftTargetId)
-    const accessCode = normalizeAccessCode(draft && draft.accessCode)
-    if (!isSixDigitCode(accessCode)) {
-      this._draftTargetId = ''
-      this.setData({ screen: 'code', accessCode: '', errorText: this.data.text.accessCodeInvalidError })
-      return
-    }
-    this.setData({ accessCode, screen: 'loading' }, () => this.loadContext(accessCode, false))
+  inputInvitation(event) {
+    this._enteredCode = event.detail.value
   },
 
-  changeCode(event) {
-    this.setData({ accessCode: normalizeAccessCode(event.detail.value), errorText: '' })
+  continueInvitation() {
+    return this.verifyInvitation(this._enteredCode)
   },
 
-  async submitCode() {
-    const accessCode = normalizeAccessCode(this.data.accessCode)
-    if (!isSixDigitCode(accessCode)) {
-      this.setData({ accessCode, errorText: this.data.text.accessCodeInvalidError })
-      return
-    }
+  async verifyInvitation(value) {
     if (this.lookupTask) return
-    if (testModeConfig.enabled && accessCode === appConfig.developmentSelfCheckinTestCode) {
-      await this.loadTestContext(accessCode)
+    const code = String(value || '').trim()
+    if (!/^[0-9]{6}$/.test(code)) {
+      this.setData({ screen: 'invitation', errorText: this.data.lookupCopy.code.title })
       return
     }
-    await this.loadContext(accessCode, false)
+    this._enteredCode = ''
+    this._invite = code
+    await this.loadContext(false)
   },
 
-  async loadTestContext(accessCode) {
-    this.lookupTask = true
-    this.setData({ loading: true, screen: 'loading', errorText: '' })
-    try {
-      const context = await selfCheckinApi.getPublicEntryContext(this.data.locale)
-      this._uploaded = {}
-      this.setData({
-        context: { ...context, id: null, token: null },
-        rules: context.rules_locale,
-        screen: 'form',
-        loading: false,
-        testMode: true,
-        accessCode,
-        step: 0,
-        ruleIndex: 0,
-        confirmedRuleIds: [],
-        rulesFinalConfirmed: false,
-        signatureReady: false,
-        passportPhoto: '',
-        visaOrEntryPhoto: '',
-        depositProofPhoto: '',
-        paymentChannel: nativePaymentEnabled ? 'wechat' : 'other',
-        paymentStatus: nativePaymentEnabled ? 'paid' : 'not_started',
-        signatureLocalPath: '',
-        submissionUncertain: false,
-        errorText: '',
-        documentType: '',
-        docTypeConfirmed: false,
-        form: {
-          guest_name: '',
-          contact_method: 'phone',
-          country_code: DEFAULT_COUNTRY_CODE,
-          contact: '',
-          guest_note: '',
-          police_code: '',
-          police_completed_confirmed: false,
-        },
-      })
-    } catch (error) {
-      const kind = error instanceof SelfCheckinApiError ? error.kind : 'service'
-      this.setLookupError(kind)
-    } finally {
-      this.lookupTask = null
-      if (this.data.loading) this.setData({ loading: false })
-    }
-  },
-
-  async loadContext(accessCode, reconciliation) {
+  async loadContext(reconciliation) {
     this.lookupTask = true
     this.setData({ loading: true, screen: reconciliation ? this.data.screen : 'loading', errorText: '' })
     try {
-      const lookup = await selfCheckinApi.getPublicContextByAccessCode(accessCode, this.data.locale)
+      const lookup = this._invite
+        ? await selfCheckinApi.getPublicContextByAccessCode(this._invite, this.data.locale)
+        : await selfCheckinApi.getMyContext(this.data.applicationId, this.data.locale)
+      if (this._invite) {
+        const id = lookup.context?.id
+        const saved = selfCheckinDrafts.getDraft(id)
+        const owner = auth.read()?.sub
+        if (lookup.state !== 'active' || !owner || (this._draftTargetId && this._draftTargetId !== id) ||
+            (saved && (saved.publicEntry || saved.applicationId || saved.accessCode !== this._invite ||
+              (saved.owner && saved.owner !== owner)))) {
+          const failure = lookup.state === 'expired' ? 'expired' : 'code'
+          this.setData({ screen: 'invitation', loading: false, errorText: this.data.lookupCopy[failure].title })
+          return null
+        }
+        this._owner = owner
+        if (saved && locales.includes(saved.locale) && saved.locale !== this.data.locale) {
+          this.setData(this.localeData(saved.locale))
+          return await this.loadContext(reconciliation)
+        }
+      }
       if (lookup.state === 'expired') {
-        this.setLookupError('expired')
+        this.setData({ screen: 'entryError', loading: false })
         return null
       }
       if (lookup.state === 'not_found') {
-        this.setLookupError('code')
+        this.setData({ screen: 'entryError', loading: false })
         return null
       }
       const context = lookup.context
-      if (context.signature_record_id) {
+      if (this.data.publicEntry && context.id !== this._recordId) throw new Error('APPLICATION_MISMATCH')
+      if (context.signature_record_id && context.status !== 'need_more_info') {
+        if (this.data.publicEntry) progress.update({ applicationId: this.data.applicationId, status: 'submitted' })
         selfCheckinDrafts.removeDraft(context.id)
         this.setData({ context, screen: 'submitted', loading: false, submissionUncertain: false,
           })
@@ -260,10 +356,12 @@ Page(share.withShare('pages/index/index', 'checkin', {
       }
       if (!reconciliation) {
         if (this._draftTargetId && context.id !== this._draftTargetId) {
-          this.setData({ loading: false, screen: 'code', errorText: this.data.text.draftMismatch })
+          this.setData({ loading: false, screen: 'entryError', errorText: this.data.text.draftMismatch })
           return null
         }
-        this._uploaded = {}
+        this._signatureHasInk = false
+        this._restoreSignaturePath = ''
+        this._uploaded = { depositProofPath: this._previousProof || '' }
         this.setData({
           testMode: testModeConfig.enabled,
           context,
@@ -278,7 +376,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
           passportPhoto: '',
           visaOrEntryPhoto: '',
           depositProofPhoto: '',
-          paymentChannel: nativePaymentEnabled ? 'wechat' : 'other',
+          paymentChannel: !this._previousProof && nativePaymentEnabled ? 'wechat' : 'other',
           paymentStatus: 'not_started',
           signatureLocalPath: '',
           submissionUncertain: false,
@@ -288,13 +386,18 @@ Page(share.withShare('pages/index/index', 'checkin', {
             guest_name: context.guest_name || '',
             country_code: DEFAULT_COUNTRY_CODE,
             ...getSelfCheckinContactFields(context.contact, this.data.locale),
+            ...(this.data.publicEntry ? { contact_method: 'phone' } : {}),
             guest_note: context.guest_note || '',
             police_code: '',
             police_completed_confirmed: false,
           },
         })
         const draft = selfCheckinDrafts.getDraft(context.id)
-        if (draft) await this.offerDraftResume(context, draft, accessCode)
+        if (draft && (this._invite || (draft.applicationId === this.data.applicationId && draft.publicEntry)) &&
+            (draft.previousSignatureId || null) === (context.signature_record_id || null)) {
+          this._draftTargetId = ''
+          await this.restoreDraft(context, draft)
+        }
         else if (this._draftTargetId) this.setData({ errorText: this.data.text.draftNotFound })
       }
       return context
@@ -310,46 +413,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
   },
 
   retryLookup() {
-    if (this.lookupTask) return
-    // 入住码失效或不存在时，重新查询同一个码没有意义，回到输入页。
-    if (['expired', 'code'].includes(this.data.lookupErrorKind)) {
-      this.returnToCode()
-      return
-    }
-    this.loadContext(this.data.accessCode, false)
-  },
-
-  offerDraftResume(context, draft, accessCode) {
-    const targeted = Boolean(this._draftTargetId)
-    return new Promise((resolve) => {
-      const resume = () => {
-        this._draftTargetId = ''
-        this.restoreDraft(context, draft)
-        resolve(context)
-      }
-      if (targeted) {
-        resume()
-        return
-      }
-      const state = draft.state || {}
-      const savedName = String(state.form && state.form.guest_name || '').trim()
-      const guestName = savedName || this.data.text.draftGuestFallback
-      wx.showModal({
-        title: this.data.text.draftResumeTitle,
-        content: this.data.text.draftResumeContent.replace('{name}', guestName).replace('{code}', String(accessCode)),
-        confirmText: this.data.text.draftResumeConfirm,
-        cancelText: this.data.text.draftResumeRestart,
-        success: (result) => {
-          if (result.confirm) resume()
-          else {
-            selfCheckinDrafts.removeDraft(context.id)
-            this._draftTargetId = ''
-            resolve(context)
-          }
-        },
-        fail: () => resolve(context),
-      })
-    })
+    if (!this.lookupTask) this.beginEntry()
   },
 
   async restoreDraft(context, draft) {
@@ -362,7 +426,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
       selfCheckinDrafts.fileExists(files.depositProof),
     ])
     const rulesChanged = draft.rulesVersion !== context.rules_version
-    this._uploaded = { ...(draft.uploaded || {}) }
+    this._uploaded = { depositProofPath: this._previousProof || '', ...(draft.uploaded || {}) }
     if (rulesChanged) this._uploaded.signaturePath = ''
     this._restoreSignaturePath = !rulesChanged && signatureExists ? files.signature : ''
     if (rulesChanged && files.signature) selfCheckinDrafts.removeDraftFile(files.signature, context.id)
@@ -379,8 +443,25 @@ Page(share.withShare('pages/index/index', 'checkin', {
     }
     const savedForm = state.form
     const form = savedForm ? { ...this.data.form, contact_method: 'phone', ...savedForm } : this.data.form
-    const needsPhone = this.data.locale === 'zh-CN' &&
+    const needsPhone = (this.data.publicEntry || this.data.locale === 'zh-CN') &&
       (form.contact_method === 'email' || String(form.contact || '').includes('@'))
+    const resumeState = {
+      form, rules: this.data.rules, confirmedRuleIds, rulesFinalConfirmed, locale: this.data.locale,
+      signaturePath: restoredFiles.signatureLocalPath || this._uploaded.signaturePath,
+      passportPath: restoredFiles.passportPhoto || this._uploaded.passportPath,
+      visaOrEntryPath: restoredFiles.visaOrEntryPhoto || this._uploaded.visaOrEntryPath,
+    }
+    const flow = this.data.publicEntry ? [0, 1, 2, 4, 3] : [0, 1, 2, 3, 4]
+    // Payment is reconciled from the server on resume; a local draft is not a receipt.
+    // Include the local photo only to decide which validated form step to restore.
+    resumeState.paymentChannel = state.paymentChannel || (this._previousProof || depositExists || !nativePaymentEnabled ? 'other' : 'wechat')
+    resumeState.depositProofPath = restoredFiles.depositProofPhoto || this._uploaded.depositProofPath
+    for (const prior of flow.slice(0, flow.indexOf(step))) {
+      if ((prior === 3 && !state.docTypeConfirmed) || validateSelfCheckinStep(prior, state.documentType, resumeState)) {
+        step = prior
+        break
+      }
+    }
     if (needsPhone) step = 0
     this.setData({
       form: needsPhone ? { ...form, contact_method: 'phone', contact: '' } : form,
@@ -391,7 +472,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
       confirmedRuleIds,
       rulesFinalConfirmed,
       ...restoredFiles,
-      paymentChannel: state.paymentChannel || (depositExists || !nativePaymentEnabled ? 'other' : 'wechat'),
+      paymentChannel: resumeState.paymentChannel,
       paymentStatus: 'not_started',
       errorText: '',
     }, () => {
@@ -412,6 +493,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
   },
 
   persistDraftSnapshot() {
+    if (this._abandoned) return
     const context = this.data.context
     if (!context || !context.id || this.data.testMode || this.data.screen !== 'form') return
     const state = {
@@ -432,7 +514,10 @@ Page(share.withShare('pages/index/index', 'checkin', {
     if (!hasProgress) return
     const saved = selfCheckinDrafts.saveDraft(context.id, {
       locale: this.data.locale,
-      accessCode: this.data.accessCode,
+      ...(this._invite ? { accessCode: this._invite, owner: this._owner } : {}),
+      publicEntry: this.data.publicEntry,
+      previousSignatureId: context.signature_record_id || null,
+      applicationId: this.data.applicationId,
       checkinDate: context.checkin_date || '',
       rulesVersion: context.rules_version,
       step: this.data.step,
@@ -445,6 +530,9 @@ Page(share.withShare('pages/index/index', 'checkin', {
       },
       uploaded: this._uploaded,
     })
+    if (saved && this.data.publicEntry && !this.data.policeRetry) {
+      progress.update({ applicationId: this.data.applicationId, status: 'draft', started: true })
+    }
     if (!saved && !this._draftSaveFailed) {
       this._draftSaveFailed = true
       this.setData({ errorText: this.data.text.draftSaveFailed })
@@ -477,7 +565,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
 
   updateForm(event) {
     const field = event.currentTarget.dataset.field
-    if (!['contact', 'guest_note'].includes(field)) return
+    if (!['contact', 'guest_note'].includes(field) && !(field === 'guest_name' && this.data.publicEntry)) return
     this.setData({ [`form.${field}`]: event.detail.value, errorText: '' })
     this.queueDraftSave()
   },
@@ -513,7 +601,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
     const { text, foreignCopy, depositCopy, globalText, form } = this.data
     const messages = {
       basicInfo: text.basicInfoError,
-      guestNameMissing: text.nameMissingError,
+      guestNameMissing: this.data.publicEntry ? this.data.entry.name : text.nameMissingError,
       contactEmail: globalText.phone.emailInvalid,
       contactPhone: form.country_code === '+86' ? globalText.phone.invalidMainland : globalText.phone.invalid,
       documentType: globalText.documentType.required,
@@ -529,6 +617,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
   },
 
   async goNext() {
+    if (this._savingReceipt) return
     if (this.data.step === 3 && !this.data.docTypeConfirmed) {
       if (!this.data.documentType) {
         this.setData({ errorText: this.data.globalText.documentType.required })
@@ -542,10 +631,33 @@ Page(share.withShare('pages/index/index', 'checkin', {
       this.setData({ errorText: this.validationMessage(key) })
       return
     }
-    if (this.data.step === 2 && this._signatureHasInk && !this.data.signatureLocalPath) await this.persistSignatureDraft()
-    this.setData({ errorText: '', step: Math.min(4, this.data.step + 1) }, () => {
+    if (this.data.step === 2 && this._signatureHasInk && !this.data.signatureLocalPath) {
+      await this.persistSignatureDraft()
+      if (!this.data.signatureLocalPath && !this._uploaded.signaturePath) {
+        this.setData({ errorText: this.data.text.draftSaveFailed })
+        return
+      }
+    }
+    if (this.data.publicEntry && !this.data.testMode && this.data.step === 4 && this.data.paymentChannel === 'other' &&
+        this.data.depositProofPhoto && !this._savingReceipt) {
+      this._savingReceipt = true
+      try {
+        const path = await this.uploadIfNeeded('depositProofPath', 'deposit', this._recordId, this.data.depositProofPhoto)
+        await session.request('/rest/v1/rpc/checkin_v1_save_draft_receipt', { p_application: this.data.applicationId, p_path: path })
+        this._previousProof = path
+        this.setData({ hasProof: true, canAbandon: false })
+      } catch {
+        this.setData({ errorText: this.data.text.submitError })
+        return
+      } finally { this._savingReceipt = false }
+    }
+    const nextStep = this.data.publicEntry
+      ? (this.data.step === 2 ? 4 : this.data.step === 4 ? 3 : Math.min(2, this.data.step + 1))
+      : Math.min(4, this.data.step + 1)
+    this.setData({ errorText: '', step: nextStep }, () => {
       if (this.data.step === 1) this.startRuleTimer()
       if (this.data.step === 2 && this.data.rulesFinalConfirmed) this.initSignatureCanvas()
+      if (this.data.step === 4 && (this.data.publicEntry || this.data.returnReason || this._invite) && this.data.paymentChannel === 'wechat') this.refreshPaymentStatus()
       this.persistDraftSnapshot()
     })
   },
@@ -555,17 +667,16 @@ Page(share.withShare('pages/index/index', 'checkin', {
       this.setData({ docTypeConfirmed: false, errorText: '' }, () => this.persistDraftSnapshot())
       return
     }
-    if (this.data.step === 3 && this.data.rulesFinalConfirmed) this._restoreSignaturePath = this.data.signatureLocalPath
-    this.setData({ errorText: '', step: Math.max(0, this.data.step - 1) }, () => {
+    const previousStep = this.data.publicEntry
+      ? (this.data.step === 4 ? 2 : this.data.step === 3 ? 4 : Math.max(0, this.data.step - 1))
+      : Math.max(0, this.data.step - 1)
+    if (previousStep === 2 && this.data.rulesFinalConfirmed) this._restoreSignaturePath = this.data.signatureLocalPath
+    this.setData({ errorText: '', step: previousStep }, () => {
       if (this.data.step === 1) this.startRuleTimer()
       if (this.data.step === 2 && this.data.rulesFinalConfirmed) this.initSignatureCanvas()
+      if (this.data.step === 4 && this.data.returnReason && this.data.paymentChannel === 'wechat') this.refreshPaymentStatus()
       this.persistDraftSnapshot()
     })
-  },
-
-  returnToCode() {
-    this.stopRuleTimer()
-    this.setData({ screen: 'code', errorText: '', testMode: testModeConfig.enabled })
   },
 
   stopRuleTimer() {
@@ -741,10 +852,10 @@ Page(share.withShare('pages/index/index', 'checkin', {
           const path = await compressImageToLimit(result.tempFilePaths[0], imageMaxBytes, { canvas, maxLongEdge: 2600, minLongEdge: 1200 })
           const fileKind = kind === 'visaOrEntry' ? 'visa-or-entry' : kind === 'depositProof' ? 'deposit' : kind
           this._uploadIds[fileKind] = Date.now()
-          const persistentPath = await selfCheckinDrafts.copyFileToDraft(path, this.data.context.id, fileKind)
+          const persistentPath = await selfCheckinDrafts.copyFileToDraft(path, this.data.context?.id || this._recordId, fileKind)
           const patch = { errorText: '' }
           const field = kind === 'passport' ? 'passportPhoto' : kind === 'visaOrEntry' ? 'visaOrEntryPhoto' : 'depositProofPhoto'
-          if (this.data[field]) selfCheckinDrafts.removeDraftFile(this.data[field], this.data.context.id)
+          if (this.data[field]) selfCheckinDrafts.removeDraftFile(this.data[field], this.data.context?.id || this._recordId)
           patch[field] = persistentPath
           this.setData(patch)
           if (kind === 'passport') this._uploaded.passportPath = ''
@@ -795,14 +906,15 @@ Page(share.withShare('pages/index/index', 'checkin', {
     if (!token || this.data.testMode) return
     try {
       const result = await paymentApi.callPayment('status', token)
+      if (this.data.context?.token !== token) return
       this.setData({ paymentStatus: result.status || 'not_started' })
     } catch {
-      this.setData({ paymentStatus: 'uncertain' })
+      if (this.data.context?.token === token) this.setData({ paymentStatus: 'uncertain' })
     }
   },
 
   async payDeposit() {
-    if (!nativePaymentEnabled || this.data.paymentBusy || this.data.testMode) return
+    if (!nativePaymentEnabled || this.data.paymentBusy || this.data.testMode || this.data.paymentStatus === 'paid') return
     const token = this.data.context && this.data.context.token
     if (!token) return
     this.setData({ paymentBusy: true, errorText: '' })
@@ -853,16 +965,68 @@ Page(share.withShare('pages/index/index', 'checkin', {
 
   chooseWechatPayment() {
     if (!nativePaymentEnabled || this.data.paymentBusy) return
+    if (this.data.publicEntry && this._previousProof) {
+      this.setData({ errorText: this.data.entry.savedProof })
+      return
+    }
     this.setData({ paymentChannel: 'wechat', errorText: '' })
     this.queueDraftSave()
     this.refreshPaymentStatus()
   },
 
+  async replacePoliceCode() {
+    if (!this.data.policeRetry || this.data.submitting) return
+    const passport = this.data.documentType === 'passport'
+    const key = passport
+      ? (!this.data.passportPhoto && !this.data.visaOrEntryPhoto ? 'foreignDocuments' : '')
+      : validateSelfCheckinStep(3, 'mainland_id', { form: this.data.form })
+    if (key) return this.setData({ errorText: this.validationMessage(key) })
+    this.setData({ submitting: true, errorText: '' })
+    try {
+      if (this.data.documentCorrection) {
+        const args = { p_id: this.data.applicationId, p_code: null, p_confirmed: false, p_passport: null, p_entry: null }
+        if (passport) {
+          if (this.data.passportPhoto) args.p_passport = await this.uploadIfNeeded('passportPath', 'passport', this._recordId, this.data.passportPhoto)
+          if (this.data.visaOrEntryPhoto) args.p_entry = await this.uploadIfNeeded('visaOrEntryPath', 'visa-or-entry', this._recordId, this.data.visaOrEntryPhoto)
+        } else {
+          args.p_code = this.data.form.police_code
+          args.p_confirmed = true
+        }
+        await session.request('/rest/v1/rpc/checkin_v1_replace_documents', args)
+      } else {
+        await session.request('/rest/v1/rpc/checkin_replace_police_code', {
+          p_id: this.data.applicationId, p_code: this.data.form.police_code, p_confirmed: true,
+        })
+      }
+      if (this.data.publicEntry) progress.update({ applicationId: this.data.applicationId, status: 'submitted' })
+      this.setData({ screen: 'submitted', policeRetry: false })
+    } catch {
+      this.setData({ errorText: this.data.text.submitError })
+    } finally { this.setData({ submitting: false }) }
+  },
+
   async submitCheckin() {
-    if (this.data.submitting) return
+    if (this._submitActive || this.data.submitting || this.data.screen === 'submitted') return
+    this._submitActive = true
+    try {
+      const templates = this.data.publicEntry ? this.data.templates || {} : {}
+      const events = ['ready', 'returned'].filter(event => templates[event] && !this.data[event + 'Subscribed'])
+      const authorization = session.authorization([...new Set(events.map(event => templates[event]))]).catch(() => ({}))
+      await this.performSubmit()
+      if (this.data.screen === 'submitted') {
+        const accepted = await authorization
+        await Promise.allSettled(events.filter(event => accepted[templates[event]] === 'accept').map(async event => {
+          await session.application('subscribe', { applicationId: this.data.applicationId, event, templateId: templates[event], accepted: true })
+          this.setData({ [event + 'Subscribed']: true })
+        }))
+      }
+    } finally { this._submitActive = false }
+  },
+
+  async performSubmit() {
     if (this.data.submissionUncertain) {
-      const context = await this.loadContext(this.data.accessCode, true)
-      if (context && context.signature_record_id) return
+      const context = await this.loadContext(true)
+      if (context && context.signature_record_id && context.status !== 'need_more_info') return
       this.setData({ submissionUncertain: false, errorText: '' })
     }
     if (this.data.paymentChannel === 'wechat' && !this.data.testMode) await this.refreshPaymentStatus()
@@ -914,15 +1078,16 @@ Page(share.withShare('pages/index/index', 'checkin', {
       this.setData({ screen: 'submitted', submitting: false, submissionUncertain: false,
         context: { ...this.data.context, signature_record_id: result.signature_record_id || this.data.context.signature_record_id },
         })
+      if (this.data.publicEntry) progress.update({ applicationId: this.data.applicationId, status: 'submitted' })
       selfCheckinDrafts.removeDraft(id)
-      stayTicket.remember(this.data.context.token)
+      if (!this.data.publicEntry) stayTicket.remember(this.data.context.token)
     } catch (error) {
       const uncertain = error instanceof SelfCheckinApiError && ['network', 'timeout'].includes(error.kind)
       const limited = error instanceof SelfCheckinApiError && error.kind === 'limited'
       this.setData({ submitting: false, submissionUncertain: uncertain, errorText: limited ? this.data.text.submitLimited : this.data.text.submitError })
       if (uncertain) {
-        const context = await this.loadContext(this.data.accessCode, true)
-        if (context && context.signature_record_id) return
+        const context = await this.loadContext(true)
+        if (context && context.signature_record_id && context.status !== 'need_more_info') return
         this.setData({ submissionUncertain: true, errorText: this.data.text.submitError })
       }
     }

@@ -121,6 +121,46 @@ async function run() {
   global.Page = (value) => { definition = value }
   require('../pages/home/index')
   const page = { ...definition, data: { ...definition.data }, setData(changes) { this.data = { ...this.data, ...changes } } }
+  const theme = require('../utils/time-theme')
+  theme.slotOf = () => 'night'
+  reset()
+  page.onShow()
+  await tick()
+  assert.deepEqual(names(), [], '夜间首页不自动查询业务数据库')
+  assert.equal(page.data.ticket, null)
+  responses.push({ cleaner: false, ticket: { state: 'staying', room: '临潼', bed: 'A', slipper: '', nights: 3 } })
+  responses.push({ statusCode: 200, body: JSON.stringify({ status: 'ready', applicationId: 'app-1' }) })
+  page.refreshTicket()
+  await tick()
+  assert.equal(requests.length, 2)
+  assert.equal(names()[0], 'guest_home')
+  assert.deepEqual(JSON.parse(requests[1].data.body), { action: 'status' })
+  assert.equal(page.data.checkinTicket.title, '查看入住指引')
+  assert.equal(page.data.checkinTicket.path, '/guide/index/index?applicationId=app-1')
+  assert.ok(!page.data.services.some(s => s.key === 'self-checkin'))
+  const progress = require('../utils/checkin-progress')
+  progress.update({ applicationId: 'app-1', status: 'done', version: 'v1' })
+  progress.update({ applicationId: 'app-1', status: 'ready' })
+  page.onShow()
+  assert.equal(page.data.checkinTicket, null)
+  assert.deepEqual(page.data.services.filter(s => s.key === 'self-checkin').map(s => s.path), ['/guide/index/index'])
+  progress.update({ applicationId: 'app-2', status: 'draft', started: false })
+  page.onShow()
+  assert.equal(page.data.checkinTicket, null)
+  assert.ok(page.data.services.some(s => s.key === 'self-checkin'))
+  for (const [status, started, title] of [
+    ['draft', true, '待登记'], ['draft', undefined, '待登记'],
+    ['police_retry', false, '待登记'], ['submitted', false, '待审核'],
+  ]) {
+    progress.update({ applicationId: 'app-2', status, started })
+    page.onShow()
+    assert.equal(page.data.checkinTicket.title, title)
+    assert.equal(page.data.checkinTicket.path, '/pages/index/index?applicationId=app-2')
+    assert.ok(!page.data.services.some(s => s.key === 'self-checkin'))
+  }
+  progress.update({ status: 'none' })
+  assert.equal(requests.length, 2, '夜间切回首页使用本机进度')
+  theme.slotOf = () => 'noon'
   page.applyLocale('en-US')
   assert.deepEqual(page.data.ticket, { bedLabel: 'LinTong A', nightParts: ['Night ', ''], nights: 3, slipper: '' })
   assert.equal(page.data.services[0].key, 'luggage-storage')

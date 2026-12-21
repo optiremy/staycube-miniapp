@@ -7,6 +7,12 @@
   </view>
 
   <view class="home-main">
+    <button wx:if="{{hasInvitation}}" class="draft-modal-later" data-path="/pages/index/index?invitation=1" bindtap="openService">{{entry.invite}}</button>
+    <button wx:if="{{checkinTicket}}" class="stay-ticket checkin-ticket" data-path="{{checkinTicket.path}}" bindtap="openService">
+      <view class="ticket-stub checkin-stub"><image class="service-icon" src="/assets/home-icons/self-checkin-{{tone}}.svg" /></view>
+      <view class="checkin-info"><text>{{checkinTicket.title}}</text><text class="checkin-detail">{{checkinTicket.detail}}</text></view>
+      <text class="service-arrow">›</text>
+    </button>
     <view wx:if="{{ticket}}" class="stay-ticket">
       <view class="ticket-stub"><text class="ticket-small">{{ticket.nightParts[0]}}</text><text class="ticket-night">{{ticket.nights}}</text><text class="ticket-small">{{ticket.nightParts[1]}}</text></view>
       <view class="ticket-info">
@@ -24,6 +30,7 @@
           <text class="service-arrow">›</text>
         </button>
       </view>
+      <button wx:if="{{night}}" class="refresh-ticket" bindtap="refreshTicket">{{entry.refresh}}</button>
     </view>
   </view>
 
@@ -41,13 +48,13 @@
             <view class="draft-identity">
               <text class="draft-name">{{item.guestName}}</text>
               <text class="draft-meta">{{copy.draft.checkinDate}}{{item.checkinDateLabel}}</text>
-              <text class="draft-meta">{{copy.draft.accessCode}}{{item.accessCode}}　{{copy.draft.lastUpdated}}{{item.lastUpdatedLabel}}</text>
+              <text class="draft-meta">{{copy.draft.lastUpdated}}{{item.lastUpdatedLabel}}</text>
             </view>
             <text class="draft-step-badge">{{item.stepLabel}}</text>
           </view>
           <view class="draft-actions">
             <button class="draft-resume-button" data-id="{{item.recordId}}" bindtap="resumeDraft">{{copy.draft.resume}}<text class="draft-button-arrow">→</text></button>
-            <button class="draft-delete-button" data-id="{{item.recordId}}" bindtap="deleteDraft">{{copy.draft.remove}}</button>
+            <button wx:if="{{canAbandon}}" class="draft-delete-button" data-id="{{item.recordId}}" bindtap="abandonApplication">{{entry.abandon}}</button>
           </view>
       </view>
       <button class="draft-modal-later" bindtap="closeDraftModal">{{copy.draft.later}}</button>

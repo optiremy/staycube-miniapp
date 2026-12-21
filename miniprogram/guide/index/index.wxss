@@ -1,0 +1,82 @@
+page{background:#f3f6fb;color:#0b1f44;font-size:30rpx;line-height:1.65}
+.wrap{padding:42rpx 34rpx calc(72rpx + env(safe-area-inset-bottom));word-break:break-word}
+.logo{height:56rpx;display:block;margin-bottom:48rpx}
+.title,.heading,.num,.value text{font-weight:700}
+.title{font-size:56rpx;line-height:1.3;letter-spacing:-1rpx}
+.title text,.value text{display:block}
+.num,.value{color:#176be8}
+.copy{margin-top:18rpx;color:#506381}
+.panel{border-radius:34rpx;margin-top:34rpx;overflow:hidden}
+.panel{background:white;box-shadow:0 12rpx 40rpx #132b5510}
+.pad{padding:44rpx}
+.value text{font-size:40rpx}
+.progress{display:flex;margin-top:40rpx;color:#596c86}
+.progress-node{position:relative;flex:1;min-width:0;text-align:center}
+.progress-line{position:absolute;top:24rpx;right:calc(50% + 32rpx);width:calc(100% - 64rpx);height:4rpx;background:#c3cfdf}
+.progress-number{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:52rpx;height:52rpx;margin:0 auto 16rpx;border:2rpx solid #b5c4d9;border-radius:50%;background:white;font-size:26rpx;font-weight:600;line-height:1}
+.progress-name{display:block;font-size:24rpx;line-height:1.4;white-space:nowrap}
+.done .progress-number{background:#e1eeff;color:#075bcb;border-color:#9cbff1}
+.done .progress-line,.current .progress-line{background:#176be8}
+.current .progress-number{background:#176be8;color:white;border-color:#176be8;box-shadow:0 0 0 8rpx #dceaff}
+.current .progress-name{color:#075bcb;font-weight:700}
+@media(max-width:355px){.progress-name{width:2em;white-space:normal;margin:auto;font-size:30rpx}}
+.heading{font-size:40rpx}
+.num{margin-right:20rpx}
+.value{background:#edf3fe}
+.route-tip{display:block;font-size:28rpx}
+.value{margin:18rpx -20rpx 0;padding:20rpx;border-radius:20rpx}
+.value .code{font-size:54rpx;letter-spacing:5rpx}
+.photo{position:relative}
+.photo image{display:block;width:100%}
+.marker{position:absolute;box-sizing:border-box;border:6rpx solid #ff432e;box-shadow:0 0 0 3rpx white;border-radius:12rpx}
+button{display:flex;align-items:center;justify-content:center;background:transparent;color:#176be8;min-height:104rpx;font-size:32rpx;line-height:1.5;padding:24rpx;border-radius:22rpx}
+button::after{border:none}
+
+.step-info{text-align:left;padding:36rpx 40rpx 28rpx}
+.step-info .bed-row{justify-content:flex-start}
+.step-info .bed-row text{white-space:normal}
+.step-screen{height:100vh;display:flex;flex-direction:column}
+.reader{flex:1;min-height:0;height:0}
+.reader .wrap{padding-bottom:24rpx}
+.reader .logo{margin-bottom:24rpx}
+.reader .progress{margin-top:24rpx}
+.dock{flex:none;position:relative;background:white;border-top:1rpx solid #dce4ee;box-shadow:0 -8rpx 32rpx #10295708}
+.hint{position:absolute;bottom:calc(100% + 20rpx);left:50%;transform:translateX(-50%);white-space:nowrap;background:#102957e8;color:white;border-radius:48rpx;padding:10rpx 28rpx;font-size:26rpx;pointer-events:none}
+.actions{display:flex;flex-wrap:wrap;gap:16rpx;padding:18rpx 54rpx calc(18rpx + env(safe-area-inset-bottom));text-align:center}
+.actions .copy{flex:0 0 100%;margin:0}
+.actions button{flex:2;min-width:0;margin:0;padding:12rpx 0;min-height:104rpx;font-size:30rpx;white-space:normal}
+.actions .back{flex:1;background:#edf3fe}
+.actions .solo{max-width:440rpx;margin:auto}
+.primary{background:#176be8;color:white;font-weight:600}
+.bed-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16rpx;font-size:25rpx;color:#485c70}
+.bed-row text{display:block;font-size:32rpx;font-weight:600;color:#0b1f44;white-space:nowrap;margin-top:6rpx}
+.separate{border-left:1rpx solid #d7e2ec;padding-left:24rpx;flex:none;white-space:nowrap}
+.welcome-image{display:block;width:100%;margin-bottom:32rpx}
+.night{position:relative;color:white;background:radial-gradient(ellipse at 91% 2%,#34558c,transparent 50%),linear-gradient(155deg,#102957,#0b1f44 75%);padding-top:56rpx}
+.moon{position:absolute;right:44rpx;top:52rpx;width:146rpx;height:146rpx}
+.night .title{line-height:1.36;font-weight:600}
+.notes{border-top:1rpx solid rgba(255,255,255,.22);margin-top:48rpx;padding-top:36rpx}
+.notes-title{color:#ffe1a4;font-size:32rpx;font-weight:600;letter-spacing:2rpx}
+.reminder{display:flex;gap:22rpx;margin-top:30rpx;color:#ccdaef;font-size:27rpx;line-height:1.7}
+.reminder>text{color:#ffdfa2;font-size:24rpx;line-height:52rpx}
+.emphasis{color:white;font-weight:600;font-size:32rpx}
+.review{display:flex;gap:16rpx;padding:0 40rpx 40rpx}
+.review button{flex:1;padding:12rpx 4rpx;min-height:88rpx;font-size:27rpx;border:1rpx solid #d7e2ec;white-space:nowrap}
+
+.actions-localized {
+  flex-direction: column-reverse;
+}
+.actions-localized button {
+  width: 100%;
+  flex: none;
+}
+.progress-name-localized {
+  width: 100%;
+  font-size: 21rpx;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.review-localized {
+  flex-direction: column;
+}

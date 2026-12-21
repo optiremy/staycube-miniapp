@@ -1,3 +1,7 @@
+const session = require('../../utils/checkin-session')
+const buildCheckinTicket = require('../../data/checkin-ticket')
+const progress = require('../../utils/checkin-progress')
+const entryCopy = require('../../data/checkin-entry-copy')
 const selfCheckinDrafts = require('../../utils/self-checkin-drafts')
 const copyData = require('../../data/self-checkin-copy')
 const globalCopy = require('../../data/global-copy')
@@ -55,6 +59,7 @@ Page(share.withShare('pages/home/index', null, {
     copy: globalCopy[initialLocale],
     services: buildServices(globalCopy[initialLocale].home, false),
     ticket: null,
+    checkinTicket: null,
     tone: ICON_TONES[initialSlot],
     pageStyle: timeTheme.pageStyle(initialSlot),
     dark: timeTheme.SLOTS[initialSlot].dark,
@@ -66,24 +71,56 @@ Page(share.withShare('pages/home/index', null, {
   // 从其他页面返回首页时保持旅客上次的选择，不再重复打扰。
   onShow() {
     this.applyLocale(appLocale.getLocale())
-    stayTicket.refresh().then(() => this.applyLocale(this.data.locale)).catch(() => {})
-    this.refreshDraftModal(this._draftPrompted === true)
-    this._draftPrompted = true
+    this._verifiedApplication = null
+    this.setData({ drafts: [], activeDraft: null, draftModalVisible: false })
+    if (!this.data.night) this.refreshTicket()
+  },
+
+  onHide() { this._refreshId = null; this._verifiedApplication = null },
+  onUnload() { this._refreshId = null },
+
+  refreshTicket() {
+    const id = {}
+    this._refreshId = id
+    return stayTicket.refresh().then(() => {
+      if (this._refreshId !== id) return
+      this._ticketVerified = true
+      this.applyLocale(this.data.locale)
+      return session.application('status').then(result => {
+        if (this._refreshId !== id) return
+        this._verifiedApplication = result.status === 'draft' ? result.applicationId : null
+        this.setData({ canAbandon: !!this._verifiedApplication && !result.returnReason && !result.started })
+        this.refreshDraftModal(this._draftPrompted === true)
+        this._draftPrompted = true
+        progress.update(result)
+        this.applyLocale(this.data.locale)
+      })
+    }).catch(() => {})
   },
 
   // 在住状态（入住、退房）和时段随时可能变化，每次显示首页都重新计算。
   applyLocale(locale) {
     const copy = globalCopy[locale] || globalCopy['zh-CN']
-    const ticket = stayTicket.cached()
     const slot = timeTheme.slotOf()
+    const ticket = slot === 'night' && !this._ticketVerified ? null : stayTicket.cached()
+    const entry = entryCopy(locale)
+    const checkinTicket = buildCheckinTicket(progress.current(), locale, entry)
+    const services = buildServices(copy.home, Boolean(ticket), stayTicket.cachedCleaner())
+    if (progress.completed()) {
+      const checkin = services.find(service => service.key === 'self-checkin')
+      if (checkin) Object.assign(checkin, { title: entry.guide, path: '/guide/index/index' })
+    }
     timeTheme.applyNavigationBar(slot)
     this.setData({
       locale,
       pageStyle: timeTheme.pageStyle(slot),
+      hasInvitation: selfCheckinDrafts.listDrafts().some(d => !d.applicationId && !!selfCheckinDrafts.getDraft(d.recordId)?.accessCode),
+      entry, checkinTicket,
+      night: slot === 'night',
       dark: timeTheme.SLOTS[slot].dark,
       tone: ICON_TONES[slot],
       copy,
-      services: buildServices(copy.home, Boolean(ticket), stayTicket.cachedCleaner()),
+      services: checkinTicket ? services.filter(service => service.key !== 'self-checkin') : services,
       ticket: buildTicket(copy.ticket, ticket, locale),
     })
   },
@@ -96,7 +133,7 @@ Page(share.withShare('pages/home/index', null, {
   refreshDraftModal(keepVisibility) {
     const locale = this.data.locale
     const copy = this.data.copy.draft
-    const drafts = selfCheckinDrafts.listDrafts().filter((draft) => /^\d{6}$/.test(String(draft.accessCode || ''))).map((draft) => {
+    const drafts = selfCheckinDrafts.listDrafts().filter((draft) => draft.applicationId && draft.applicationId === this._verifiedApplication).map((draft) => {
       // 步骤名称按当前显示语言；草稿本身仍按登记时的语言恢复。
       const text = copyData.locales[locale] || copyData.locales['zh-CN']
       const updated = new Date(draft.updatedAt)
@@ -126,7 +163,7 @@ Page(share.withShare('pages/home/index', null, {
     this.setData({ draftModalVisible: false })
     const recordId = event.currentTarget.dataset.id
     const draft = selfCheckinDrafts.getDraft(recordId)
-    if (!draft || !/^\d{6}$/.test(String(draft.accessCode || ''))) {
+    if (!draft || !draft.applicationId || draft.applicationId !== this._verifiedApplication) {
       this.refreshDraftModal()
       wx.showToast({ title: this.data.copy.draft.expired, icon: 'none' })
       return
@@ -135,19 +172,15 @@ Page(share.withShare('pages/home/index', null, {
     wx.navigateTo({ url: `/pages/index/index?draft=${encodeURIComponent(recordId)}&locale=${locale}` })
   },
 
-  deleteDraft(event) {
+  abandonApplication(event) {
     const recordId = event.currentTarget.dataset.id
-    const copy = this.data.copy.draft
-    wx.showModal({
-      title: copy.removeTitle,
-      content: copy.removeContent,
-      confirmText: copy.remove,
-      confirmColor: '#b42318',
-      success: (result) => {
-        if (!result.confirm) return
-        selfCheckinDrafts.removeDraft(recordId)
-        this.refreshDraftModal(true)
-      },
+    const draft = selfCheckinDrafts.getDraft(recordId)
+    if (!this.data.canAbandon || !draft?.applicationId || draft.applicationId !== this._verifiedApplication) return
+    return require('../../utils/abandon-checkin')(this, draft.applicationId, recordId, () => {
+      this._refreshId = null
+      this._verifiedApplication = null
+      this.refreshDraftModal(true)
+      this.applyLocale(this.data.locale)
     })
   },
 

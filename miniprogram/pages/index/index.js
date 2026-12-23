@@ -35,7 +35,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
     publicEntry: false,
     locale: 'zh-CN',
     globalText: globalCopy['zh-CN'],
-    countryCodes: COUNTRY_CODES,
+    countryCodes: require('../../utils/phone-input').COUNTRY_LABELS,
     documentType: '',
     docTypeConfirmed: false,
     text: copyData.locales['zh-CN'],
@@ -91,9 +91,27 @@ Page(share.withShare('pages/index/index', 'checkin', {
     const queryLocale = options && options.locale && locales.includes(options.locale) ? options.locale : ''
     const locale = queryLocale || appLocale.getLocale()
     this._entryOptions = options || {}
-    this.setData({ ...this.localeData(locale), screen: 'loading' }, () => this.beginEntry())
+    this.setData({ ...this.localeData(locale), screen: 'loading' }, () => {
+      if (options?.anotherFrom) {
+        this._previousApplicationId=options.anotherFrom
+        this.showQualification()
+      } else this.beginEntry()
+    })
   },
 
+  nextStay() {
+    wx.showModal({title:this.data.entry.anotherStay,content:this.data.entry.separateStay,
+      success:result=>{
+        if(!result.confirm)return
+        wx.navigateTo({url:'/pages/index/index?anotherFrom='+encodeURIComponent(this.data.applicationId)})
+      }
+    })
+  },
+  previousGuide(event) {
+    const {id,ready,summary}=event.currentTarget.dataset
+    const path=ready || summary ? '/guide/index/index?previousStay=1&' : '/pages/index/index?'
+    wx.navigateTo({url:path+'applicationId='+encodeURIComponent(id)})
+  },
   showQualification() {
     this._entryOptions = {}
     this._draftTargetId = ''
@@ -105,6 +123,20 @@ Page(share.withShare('pages/index/index', 'checkin', {
     this.setData({ plannedDate: event.detail.value, errorText: '' })
   },
 
+  async copyBindingTicket() {
+    if(this.bindingBusy)return
+    this.bindingBusy=true
+    try {
+      const {ticket}=await session.application('bindingTicket')
+      if(!ticket)throw Error('missing')
+      wx.setClipboardData({data:ticket,success:()=>wx.showModal({title:this.data.locale==='zh-CN'?'换绑码已复制':'Code copied',
+        content:this.data.locale==='zh-CN'?'10 分钟内仅发给前台，用于将入住权限转到当前微信。':'Share only with reception within 10 minutes to transfer access to this WeChat account.',showCancel:false})})
+    }catch{wx.showToast({title:this.data.locale==='zh-CN'?'获取失败，请重试':'Try again',icon:'none'})}
+    finally{this.bindingBusy=false}
+  },
+  copyLateTicket() {
+    if (this.data.lateTicket) wx.setClipboardData({ data: this.data.lateTicket })
+  },
   startApplication() {
     this._startRequested = true
     return this.beginEntry()
@@ -130,20 +162,23 @@ Page(share.withShare('pages/index/index', 'checkin', {
       const start = !applicationId && this._startRequested
       this._startRequested = false
       const result = await session.application(start ? 'start' : 'status',
-        applicationId ? { applicationId } : start ? { plannedDate: this.data.plannedDate } : {})
+        applicationId ? { applicationId } : start ? { plannedDate: this.data.plannedDate,previousApplicationId:this._previousApplicationId } : {})
       if (!applicationId && result.status === 'none') {
+        this.setData({otherGuides:result.otherGuides||[]})
         this.setData({ screen: 'eligibility', errorText: '',
           plannedDate: this.data.plannedDate || new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10) })
         return
       }
       if (!result.applicationId || (applicationId && applicationId !== result.applicationId)) throw new Error('APPLICATION_NOT_FOUND')
+      this._previousApplicationId=undefined
+      this.setData({anotherStay:!!result.anotherStay,otherGuides:result.otherGuides||[]})
       this._owner = auth.read()?.sub
       this._recordId = result.recordId
       if (!this._recordId || (this._draftTargetId && this._draftTargetId !== result.recordId)) throw new Error('RECORD_MISMATCH')
       progress.update(result)
       this._previousProof = result.previousProof || ''
-      this.setData({ canAbandon: result.status === 'draft' && !result.returnReason && !result.started,
-        returnReason: result.returnReason || '', hasProof: !!result.previousProof, policeRetry: false,
+      this.setData({ canWithdraw: !!result.canWithdraw, canAbandon: result.status === 'draft' && !result.returnReason && !result.started,
+        returnReason: result.returnReason ? [result.fields?.join('、'), result.returnReason].filter(Boolean).join(' · ') : '', hasProof: !!result.previousProof, policeRetry: false,
         publicEntry: true, applicationId: result.applicationId, templates: result.templates || {} })
       if (options.event === 'pending' && options.applicationId === result.applicationId && !this._opened) {
         this._opened = true
@@ -162,7 +197,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
       }
       if (['submitted', 'ready', 'done'].includes(result.status)) {
         selfCheckinDrafts.removeDraft(result.recordId)
-        if (result.status === 'done' && !result.guideAvailable && !result.guideExpired) {
+        if (result.status === 'done' && !result.guideAvailable && !result.guideExpired && !result.anotherStay) {
           this.returnHome()
           return
         }
@@ -177,7 +212,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
     } catch (error) {
       const reason = this.data.entry.eligibility[error.data?.code]
       if (reason) {
-        this.setData({ screen: 'eligibility', errorText: reason })
+        this.setData({ screen: 'eligibility', errorText: error.data?.ticket ? this.data.entry.copyLate : reason, lateTicket: error.data?.ticket || '' })
         return
       }
       const closed = !this._draftTargetId && !this._entryOptions?.applicationId && error.data?.code === 'ENTRY_CLOSED'
@@ -214,6 +249,9 @@ Page(share.withShare('pages/index/index', 'checkin', {
       locale,
       entry: entryCopy(locale),
       text: copyData.locales[locale],
+      publicDepositTitle: copyData.locales[locale].depositSectionTitle.replace(/^5[.]/, '4.'),
+      publicPoliceTitle: copyData.locales[locale].policeSectionTitle.replace(/^4[.]/, '5.'),
+      publicPassportTitle: copyData.foreignDocuments[locale].sectionTitle.replace(/^4[.]/, '5.'),
       globalText: globalCopy[locale],
       foreignCopy: copyData.foreignDocuments[locale],
       depositCopy: copyData.depositProof[locale],
@@ -235,7 +273,8 @@ Page(share.withShare('pages/index/index', 'checkin', {
   },
 
   abandonApplication() {
-    if (!this.data.canAbandon || this.data.screen !== 'form' || !this.data.publicEntry || this.data.policeRetry) return
+    const allowed = this.data.screen === 'submitted' ? this.data.canWithdraw : this.data.screen === 'form' && this.data.canAbandon
+    if (!allowed || !this.data.publicEntry || this.data.policeRetry) return
     return require('../../utils/abandon-checkin')(this, this.data.applicationId, this._recordId, () => {
       this._abandoned = true
       clearTimeout(this.draftSaveTimer)
@@ -386,7 +425,6 @@ Page(share.withShare('pages/index/index', 'checkin', {
             guest_name: context.guest_name || '',
             country_code: DEFAULT_COUNTRY_CODE,
             ...getSelfCheckinContactFields(context.contact, this.data.locale),
-            ...(this.data.publicEntry ? { contact_method: 'phone' } : {}),
             guest_note: context.guest_note || '',
             police_code: '',
             police_completed_confirmed: false,
@@ -443,7 +481,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
     }
     const savedForm = state.form
     const form = savedForm ? { ...this.data.form, contact_method: 'phone', ...savedForm } : this.data.form
-    const needsPhone = (this.data.publicEntry || this.data.locale === 'zh-CN') &&
+    const needsPhone = (this.data.locale === 'zh-CN') &&
       (form.contact_method === 'email' || String(form.contact || '').includes('@'))
     const resumeState = {
       form, rules: this.data.rules, confirmedRuleIds, rulesFinalConfirmed, locale: this.data.locale,

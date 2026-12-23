@@ -25,7 +25,7 @@
       <text class="card-title">{{copy.home.title}}</text>
       <view class="service-list">
         <button wx:for="{{services}}" wx:key="key" class="service-open" data-path="{{item.path}}" bindtap="openService">
-          <image class="service-icon" src="/assets/home-icons/{{item.key}}-day.svg" />
+          <image class="service-icon" src="/assets/home-icons/{{item.key === 'new-stay' ? 'self-checkin' : item.key}}-day.svg" />
           <text class="service-title">{{item.title}}</text>
           <text class="service-arrow">›</text>
         </button>

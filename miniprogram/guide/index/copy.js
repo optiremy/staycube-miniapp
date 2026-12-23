@@ -1,5 +1,5 @@
 const actions = {
-  'zh-CN': ['我已到达旅宿大门','我已成功进入旅宿','我已换好拖鞋','我已领取房卡','我已进入房间','我已找到房间及床位','我已找到房间','返回上一步','再看房间路线','从头查看指引','已领取房卡，请使用房卡开门。','↑ 上滑查看下方图片','重要须知'],
+  'zh-CN': ['我已到达旅宿大门','我已成功进入旅宿','我已换好拖鞋','我已领取房卡','我已进入房间','我已找到房间及床位','我已找到房间','返回上一步','再看房间路线','从头查看指引','临时密码已停用，请使用房卡或联系前台。','↑ 上滑查看下方图片','重要须知'],
   'en-US': ['I’m at the entrance','I’m inside','I changed slippers','I have my card','I’m in my room','I found my room and bed','I found my room','Back','Room directions','Start again','Use your room card to open the door.','↑ Scroll for the photo','Important reminders'],
   'de-DE': ['Ich bin am Eingang','Ich bin drinnen','Hausschuhe gewechselt','Karte abgeholt','Ich bin im Zimmer','Zimmer und Bett gefunden','Zimmer gefunden','Zurück','Weg zum Zimmer','Von vorn beginnen','Öffnen Sie die Tür mit Ihrer Zimmerkarte.','↑ Nach oben wischen fürs Foto','Wichtige Hinweise'],
   'fr-FR': ['Je suis à l’entrée','Je suis à l’intérieur','J’ai mis mes chaussons','J’ai ma carte','Je suis dans ma chambre','J’ai trouvé ma chambre et mon lit','J’ai trouvé ma chambre','Retour','Itinéraire de la chambre','Revoir depuis le début','Utilisez votre carte pour ouvrir la porte.','↑ Faites défiler pour voir la photo','Rappels importants'],
@@ -23,5 +23,14 @@ const progress = {
 module.exports = locale => {
   const [arrived, entered, changed, collected, roomReached, foundBed, foundRoom, back, routeAgain, restart, useCard, scroll, reminders] =
     actions[locale] || actions['zh-CN']
-  return { progress: progress[locale] || progress['zh-CN'], stepActions: [arrived, entered, changed, collected, roomReached, foundBed], foundRoom, back, routeAgain, restart, useCard, scroll, reminders }
+  const preview = ({
+    'zh-CN':'点下方步骤可预览，实际领卡或到房后再确认。',
+    'de-DE':'Oben Vorschau wählen. Erst vor Ort bestätigen.',
+    'fr-FR':'Touchez une étape pour la prévisualiser. Confirmez sur place.',
+    'es-ES':'Toca un paso para verlo. Confirma al llegar.',
+    'it-IT':'Tocca un passaggio per vederlo. Conferma sul posto.',
+    'ja-JP':'上のステップで下見できます。確認は現地で行ってください。',
+    'ko-KR':'위 단계를 눌러 미리 보세요. 확인은 현장에서 해 주세요.'
+  })[locale] || 'Tap a step above to preview. Confirm only when you are there.'
+  return { preview,progress: progress[locale] || progress['zh-CN'], stepActions: [arrived, entered, changed, collected, roomReached, foundBed], foundRoom, back, routeAgain, restart, useCard, scroll, reminders }
 }

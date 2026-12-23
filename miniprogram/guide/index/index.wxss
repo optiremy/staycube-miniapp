@@ -80,3 +80,5 @@ button::after{border:none}
 .review-localized {
   flex-direction: column;
 }
+
+.preview-note{margin-top:16rpx;font-size:25rpx;line-height:1.5;color:#526783}

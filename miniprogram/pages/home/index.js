@@ -108,7 +108,10 @@ Page(share.withShare('pages/home/index', null, {
     const services = buildServices(copy.home, Boolean(ticket), stayTicket.cachedCleaner())
     if (progress.completed()) {
       const checkin = services.find(service => service.key === 'self-checkin')
-      if (checkin) Object.assign(checkin, { title: entry.guide, path: '/guide/index/index' })
+      if (checkin) {
+        services.push({ ...checkin, key: 'new-stay' })
+        Object.assign(checkin, { title: entry.guide, path: '/guide/index/index' })
+      }
     }
     timeTheme.applyNavigationBar(slot)
     this.setData({

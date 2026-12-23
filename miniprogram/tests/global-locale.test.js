@@ -38,3 +38,10 @@ const shape = (obj) => Object.keys(obj).sort().map((k) => (typeof obj[k] === 'ob
 for (const locale of appLocale.SUPPORTED) assert.equal(shape(globalCopy[locale]), shape(globalCopy['zh-CN']), `${locale} copy keys differ`)
 
 console.log('global locale tests passed')
+
+const { COUNTRY_CODES, COUNTRY_LABELS } = require('../utils/phone-input')
+assert.ok(COUNTRY_LABELS.includes('+886 TW'))
+assert.ok(COUNTRY_CODES.length >= 206)
+for (const code of COUNTRY_CODES) {
+  if(code!=='+86') assert.deepEqual(parsePhone(code+'12345678'), {countryCode:code,number:'12345678'})
+}

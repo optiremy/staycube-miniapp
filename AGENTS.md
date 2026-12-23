@@ -1,5 +1,9 @@
 # 小程序项目固定要求
 
+## 统一开发入口
+
+日常开发、预览和微信开发者工具核对统一使用 stayCube 主项目 `~/staycube-workspace/miniapp`。左侧项目路径 `~/WeChatProjects/staycube-miniapp` 指向同一目录。历史发布工作树和圣诞临时项目不再作为日常开发入口。
+
 ## UI 设计与交付
 
 - 新增或修改小程序页面时，先在 `previews/` 建立或更新本地逐页预览，再按用户批注迭代；页面内容和交互需要同时反映到预览与 `miniprogram/` 实际页面。

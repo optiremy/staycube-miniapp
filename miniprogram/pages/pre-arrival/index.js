@@ -15,7 +15,7 @@ const DEFAULT_FORM = () => ({ guestName: '', contactMethod: 'phone', countryCode
 Page(share.withShare('pages/pre-arrival/index', 'preArrival', {
   data: {
     screen: 'form',
-    countryCodes: COUNTRY_CODES,
+    countryCodes: require('../../utils/phone-input').COUNTRY_LABELS,
     locale: 'zh-CN',
     globalText: globalCopy['zh-CN'],
     text: copyData.locales['zh-CN'],

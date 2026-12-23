@@ -62,7 +62,7 @@ Page(share.withShare('pages/luggage-storage/index', 'luggage', {
     formStep: 0,
     claimTimeOptions,
     claimTimeIndex: 0,
-    countryCodes: COUNTRY_CODES,
+    countryCodes: require('../../utils/phone-input').COUNTRY_LABELS,
     locale: 'zh-CN',
     globalText: globalCopy['zh-CN'],
     text: copyData.locales['zh-CN'],

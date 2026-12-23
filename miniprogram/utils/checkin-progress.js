@@ -42,4 +42,8 @@ function completed() {
   const state = read()
   return !!state && state.status === 'done' && state.guideAvailable !== false && (!state.until || state.until > Date.now())
 }
-module.exports = { update, current, completed }
+function versionFor(applicationId) {
+  const saved = read()
+  return saved && saved.applicationId === applicationId ? saved.version : ''
+}
+module.exports = { update, current, completed, versionFor }

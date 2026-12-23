@@ -1,19 +1,27 @@
 <!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>自助入住 · 本地评审</title><style>
 *{box-sizing:border-box}body{margin:0;background:linear-gradient(#dceaff,#f8fbff);min-height:100vh;font:16px/1.6 system-ui;color:#063884}main{max-width:430px;margin:auto;padding:36px 22px 60px}section{background:#ffffffc9;border-radius:22px;padding:22px;margin:28px 0}h2{font-size:23px}button,input,a{width:100%;display:block;font:inherit;color:inherit;border:none;padding:15px 0;background:none;border-bottom:1px solid #dde6f3;text-align:left;text-decoration:none}button,a{cursor:pointer}button:after,a:after{content:"›";float:right}input{padding:12px;background:white;border-radius:10px}.primary{background:#176be8;border-radius:14px;color:white;text-align:center;padding:13px}small{color:#576784}textarea{width:100%;font:inherit;padding:8px;border:1px solid #d4deed;border-radius:10px}
+#eligibility-title{margin-bottom:0;line-height:1.28}
+#arrival-label{display:none}
+#arrival-field{display:flex;align-items:center;position:relative;margin-top:7px;height:44px;padding:0 13px;background:white;border:1px solid #c8d8ef;border-radius:6px;font-size:14px}
+#arrival-day{position:absolute;inset:0;margin:0;height:100%;opacity:0}
+#arrival-field:focus-within{outline:2px solid #176bef}
+#eligibility-error:empty{display:none}
+#eligibility-error{display:flex;align-items:flex-start;gap:8px;margin:9px 0 16px;padding:10px 12px;background:#eaf3ff;color:#164c91;border:1px solid #c5deff;border-radius:6px;font-size:15px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+#eligibility-error::before{content:"i";flex:none;width:18px;line-height:18px;margin-top:2px;text-align:center;border-radius:50%;background:#286dcc;color:white;font-weight:700}
 </style><main><strong>肆方空间　stayCube</strong>
 <section id="invite"><p>自助申请暂未开放。如有六位入住码，请在下方继续登记。没有入住码请联系前台。</p><input placeholder="输入原六位入住码"><button onclick="show('form')">已有入住码？继续登记</button></section><section id="home"><h2>旅客服务</h2><button onclick="show('invite')">已有入住码？继续登记</button><button onclick="show('eligibility')">自助入住登记</button><button onclick="show('returned')">预览退回重填</button><button onclick="show('error')">预览微信验证失败</button><button onclick="show('retry')">预览公安码补办</button></section>
-<section id="eligibility" hidden><h2 id="eligibility-title">计划入住日期</h2><label><span id="arrival-label">请选择日期</span><input id="arrival-day" type="date"></label>
-<p id="eligibility-error" role="alert"></p><button id="start-application" class="primary" onclick="beginApplication()">开始申请</button></section>
-<section id="form" hidden><small>01 / 05</small><h2>基本信息</h2><label>姓名<input placeholder="填写实际入住人姓名"></label><label>手机号<input type="tel"></label><button class="primary" onclick="show('rules')">下一步</button></section>
+<section id="eligibility" hidden><h2 id="eligibility-title">计划入住日期</h2><label id="arrival-field"><span id="date-value"></span><span id="arrival-label">请选择日期</span><input id="arrival-day" type="date"></label>
+<p id="eligibility-error" role="status"></p><button hidden id="late" onclick="this.textContent='已复制申请编号，请发给前台'">复制晚到申请编号</button><button id="start-application"  class="primary" onclick="beginApplication()">开始申请</button></section>
+<section id="form" hidden><small>01 / 05</small><h2>基本信息</h2><label>姓名<input placeholder="填写实际入住人姓名"></label><label>手机号或邮箱<input></label><button class="primary" onclick="show('rules')">下一步</button></section>
 <section id="rules" hidden><h2>阅读须知并签署</h2><p>请阅读入住须知，再手写签名。</p><label>示例签名<input></label><button class="primary" onclick="show('deposit')">下一步</button></section>
-<section id="deposit" hidden><h2>押金 ¥100</h2><button onclick="show('documents')">模拟微信支付到账</button><button onclick="show('documents')">模拟保存其他支付凭证</button></section>
+<section id="deposit" hidden><h2>入住押金</h2><p>每人 ¥100，前台当日核对无误后原路退还。</p><button onclick="show('documents')">模拟微信支付到账</button><button onclick="show('documents')">模拟保存其他支付凭证</button></section>
 <section id="documents" hidden><h2>公安登记</h2><label>六位公安验证码<input inputmode="numeric" maxlength="6"></label><button onclick="show('passport')">使用护照</button><button class="primary" onclick="show('submitted')">提交申请</button></section>
 <section id="passport" hidden><h2>护照资料</h2><label>护照照片<input type="file" accept="image/*"></label><label>入境材料<input type="file" accept="image/*"></label><button class="primary" onclick="show('submitted')">提交申请</button></section>
-<section id="returned" hidden><h2>请修改后重新提交</h2><p>退回原因 · 请核对预订姓名</p><label>姓名<input value="示例旅客"></label><button class="primary" onclick="show('form')">重新填写</button></section>
+<section id="returned" hidden><h2>请修改后重新提交</h2><p>待修改 · 姓名、联系人电话<br>退回原因 · 请核对预订姓名</p><label>姓名<input value="示例旅客"></label><button class="primary" onclick="show('form')">重新填写</button></section>
 <section id="retry" hidden><small>04 / 05</small><h2>重新办理公安登记</h2><p>公安登记码自生成起 30 分钟内有效。请重新登记并填写新码，无需重复缴纳押金。</p><input placeholder="六位公安登记码"><label><input type="checkbox">已完成登记</label><button onclick="show('submitted')">提交</button></section>
 <section id="submitted" hidden><h2>你的申请已收到，请等待Staff审核</h2><button class="primary" onclick="show('waiting')">刷新审核状态</button><button onclick="this.textContent='已订阅'">订阅指引就绪通知（可选）</button></section>
-<section id="waiting" hidden><h2>入住指引尚未就绪</h2><p>工作人员确认后，请在这里重新查看。</p><button class="primary" onclick="show('waiting')">重新查看</button><a href="./guide-step.html#1">预览已就绪的六步指引</a></section>
+<section id="waiting" hidden><h2>入住指引尚未就绪</h2><p>工作人员确认后，请在这里重新查看。</p><button class="primary" onclick="show('waiting')">重新查看</button><a href="./guide-step.html#1">预览已就绪的六步指引</a><button onclick="show('eligibility')">办理另一笔入住</button></section>
 <section id="error" hidden><h2>微信身份验证失败</h2><button onclick="show('form')">重试</button></section>
 <button onclick="show('home')">返回首页</button><small>本地示例 · 不提交或订阅。批注仅保留在本机。</small><textarea placeholder="本页批注" id="note"></textarea>
 <script>
@@ -29,14 +37,19 @@ if(german){
  document.getElementById('start-application').textContent='Antrag starten'
 }
 arrivalDay.value=today
+arrivalDay.oninput=()=>{
+ document.getElementById('date-value').textContent=arrivalDay.value
+ document.getElementById('eligibility-error').textContent=''
+}
+arrivalDay.oninput()
+arrivalDay.onclick=()=>arrivalDay.showPicker?.()
 function beginApplication(){
  const now=shanghaiTime.slice(11,16)
  const message = arrivalDay.value>today?(german?'Bitte stellen Sie den Antrag am Anreisetag.':'请在入住当日进行申请。'):
   arrivalDay.value<today?(german?'Bitte wählen Sie das richtige Anreisedatum.':'请选择正确的入住日期。'):
-  now<'11:00'?(german?'Anträge sind ab 11:00 Uhr möglich.':'自助入住申请将于今日 11:00 开放。'):
   now>='22:30'?(german?'Heute sind keine Anträge mehr möglich. Bitte wenden Sie sich an Ihre Buchungsplattform.':'今日自助入住申请已截止，请联系你的预订平台。'):''
 
- document.getElementById('eligibility-error').textContent=message
+ document.getElementById('late').hidden=now<'22:30'||arrivalDay.value!==today;document.getElementById('eligibility-error').textContent=message
  if(!message)show('form')
 }
 let active;function show(id){active=id;document.querySelectorAll('section').forEach(el=>el.hidden=el.id!==id);note.value=localStorage.getItem('review-'+id)||'';location.hash=id}note.oninput=()=>localStorage.setItem('review-'+active,note.value);show(document.getElementById(location.hash.slice(1))?.id||'home')</script></main></html>

@@ -1,6 +1,6 @@
 // 与原登记表共用八种语言。指引内容沿用已确认的中文版本。
 const messages = {
-  'zh-CN': ['查看入住指引', '你的申请已收到，请等待Staff审核', '订阅待登记提醒（可选）', '订阅指引就绪通知（可选）', '已订阅', '未订阅，可继续办理', '微信身份验证或申请加载失败', '重试', '返回首页', '填写实际入住人姓名', '刷新入住票和员工身份', '刷新审核状态'],
+  'zh-CN': ['查看入住指引', '申请已收到，请等待前台审核', '订阅待登记提醒（可选）', '订阅指引就绪通知（可选）', '已订阅', '未订阅，可继续办理', '微信身份验证或申请加载失败', '重试', '返回首页', '填写实际入住人姓名', '刷新入住票和员工身份', '刷新审核状态'],
   'en-US': ['View check-in guide', 'Submitted. Awaiting staff confirmation.', 'Get a registration reminder (optional)', 'Notify me when the guide is ready (optional)', 'Subscribed', 'You can continue without notifications', 'Unable to verify WeChat or load the application', 'Retry', 'Home', 'Enter the guest’s name', 'Refresh stay and staff details', 'Check status'],
   'de-DE': ['Anreiseanleitung ansehen', 'Antrag eingereicht. Die Bestätigung steht noch aus.', 'An die Anmeldung erinnern (optional)', 'Bei verfügbarer Anleitung benachrichtigen (optional)', 'Abonniert', 'Auch ohne Benachrichtigung können Sie fortfahren', 'WeChat-Prüfung oder Laden des Antrags fehlgeschlagen', 'Erneut versuchen', 'Zur Startseite', 'Namen des Gastes eingeben', 'Aufenthalt und Personalstatus aktualisieren', 'Status prüfen'],
   'fr-FR': ['Voir le guide d’arrivée', 'Demande envoyée, en attente de confirmation.', 'Rappel d’enregistrement (facultatif)', 'Me prévenir quand le guide est prêt (facultatif)', 'Abonné', 'Vous pouvez continuer sans notification', 'Échec de la vérification WeChat ou du chargement', 'Réessayer', 'Accueil', 'Nom du voyageur', 'Actualiser le séjour et le statut du personnel', 'Actualiser le statut'],
@@ -50,7 +50,7 @@ const abandonment = {
   'ko-KR': ['신청 포기','작성 내용을 삭제할까요? 숙박 예약은 유지됩니다.','상태를 새로고침하세요. 제출한 신청이나 보증금은 프런트에 문의하세요.'],
 }
 const qualification = {
-  'zh-CN': ['计划入住日期', '开始申请', '请在入住当日进行申请。', '请选择正确的入住日期。', '自助入住申请将于今日 11:00 开放。', '今日自助入住申请已截止，请联系你的预订平台。', 'Staff正在准备你的入住信息', '你的入住指引已准备好', '本次入住指引已失效', '未找到有效预订', '请核实订单或联系你的预订平台。'],
+  'zh-CN': ['计划入住日期', '开始申请', '请在入住当日进行申请。', '请选择正确的入住日期。', '自助入住申请将于今日 11:00 开放。', '今日自助入住申请已截止，请联系你的预订平台。', '前台正在准备入住指引', '你的入住指引已准备好', '本次入住指引已失效', '未找到有效预订', '请核实订单或联系你的预订平台。'],
   'en-US': ['Planned arrival date', 'Start application', 'Apply on the day of your arrival.', 'Select the correct arrival date.', 'Self check-in applications open today at 11:00.', 'Applications are closed for today. Contact your booking platform.', 'Our staff are preparing your check-in details.', 'Your check-in guide is ready', 'This check-in guide has expired', 'No valid booking found', 'Check your booking or contact your booking platform.'],
   'de-DE': ['Geplantes Anreisedatum', 'Antrag starten', 'Bitte stellen Sie den Antrag am Anreisetag.', 'Bitte wählen Sie das richtige Anreisedatum.', 'Anträge für den Self-Check-in sind heute ab 11:00 Uhr möglich.', 'Heute sind keine Anträge mehr möglich. Bitte wenden Sie sich an Ihre Buchungsplattform.', 'Das Team bereitet Ihre Anreiseinformationen vor.', 'Ihre Anreiseanleitung ist bereit', 'Diese Anreiseanleitung ist abgelaufen', 'Keine gültige Buchung gefunden', 'Prüfen Sie Ihre Buchung oder wenden Sie sich an Ihre Buchungsplattform.'],
   'fr-FR': ['Date d’arrivée prévue', 'Commencer', 'Faites votre demande le jour de votre arrivée.', 'Sélectionnez la bonne date d’arrivée.', 'Les demandes ouvrent aujourd’hui à 11 h.', 'Les demandes sont closes pour aujourd’hui. Contactez votre plateforme de réservation.', 'Notre équipe prépare vos informations d’arrivée.', 'Votre guide d’arrivée est prêt', 'Ce guide d’arrivée a expiré', 'Aucune réservation valide trouvée', 'Vérifiez votre réservation ou contactez votre plateforme.'],
@@ -65,7 +65,14 @@ module.exports = locale => {
   const [guide, submitted, pending, ready, subscribed, declined, error, retry, home, name, refresh, checkStatus] = messages[locale] || messages['zh-CN']
   const [invite, closed, digits] = invitations[locale] || invitations["en-US"]
   const [arrivalDate, start, future, past, early, late, preparing, guideReady, guideExpired, noBooking, checkBooking] = qualification[locale] || qualification['en-US']
-  return { arrivalDate, start, preparing, guideReady, guideExpired, noBooking, checkBooking,
+  const anotherStay = {
+    'zh-CN': '办理另一笔入住', 'en-US': 'Check in for another stay', 'de-DE': 'Weiteren Aufenthalt anmelden',
+    'fr-FR': 'Enregistrer un autre séjour', 'es-ES': 'Registrar otra estancia', 'it-IT': 'Registra un altro soggiorno',
+    'ja-JP': '別の宿泊を登録', 'ko-KR': '다른 숙박 등록',
+  }[locale] || 'Check in for another stay'
+  const copyLate = { 'zh-CN':'复制申请编号，发给前台核准', 'de-DE':'Anfragenummer für die Rezeption kopieren', 'fr-FR':'Copier le numéro pour la réception', 'es-ES':'Copiar número para recepción', 'it-IT':'Copia numero per la reception', 'ja-JP':'申請番号をコピーしてフロントへ送信', 'ko-KR':'프런트에 보낼 신청 번호 복사' }[locale] || 'Copy request ID for reception'
+  const separateStay = locale==='zh-CN' ? '仅限另一笔独立预订。原申请会保留，请勿重复办理同一笔入住。' : 'Only for a separate booking. Your existing request will be kept.'
+  return { separateStay, copyLate, anotherStay, arrivalDate, start, preparing, guideReady, guideExpired, noBooking, checkBooking,
     eligibility: { ARRIVAL_FUTURE: future, ARRIVAL_PAST: past, ARRIVAL_INVALID: past, ENTRY_NOT_STARTED: early, ENTRY_ENDED: late },
     abandon, abandonPrompt, abandonError, invite, closed, digits, returned, savedProof, policeExpiry: expiry[locale], guide, submitted, pending, ready, subscribed, declined, error, retry, home, name, refresh, checkStatus }
 }

@@ -68,7 +68,7 @@ Page(share.withShare('pages/unattended/index', 'unattended', {
     arrivalEnabled: false,
     pickupEnabled: false,
     form: defaultForm(),
-    countryCodes: COUNTRY_CODES,
+    countryCodes: require('../../utils/phone-input').COUNTRY_LABELS,
     noticeChecked: [],
     allAccepted: false,
     session: null,

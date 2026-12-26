@@ -1,0 +1,34 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>预抵问卷 · 晚到预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e5edf6;color:#073a80;font:14px/1.5 system-ui}main{max-width:430px;margin:auto;background:linear-gradient(#edf7ff,#fff);min-height:100vh;padding:0 5% 30px;padding-inline:min(5vw,22px)}
+header{position:sticky;top:0;z-index:1;background:#edf7ff;text-align:center;color:#111;font:bold 17px/52px system-ui}header span{position:absolute;right:0;top:10px;background:#ffffffbc;border:1px solid #0001;border-radius:30px;font:15px/30px system-ui;width:82px}
+b{display:block;margin:13px 0 5px}input:not([type=radio]),textarea,button,select{font:inherit;color:inherit;border:1px solid #14264814;background:white;border-radius:7px;width:100%;min-width:0;padding:10px;height:46px}textarea{height:130px;resize:none}div,label{display:flex;align-items:center;gap:9px}label{margin-right:4px}input[type=radio]{appearance:none;border:1px solid #c4cbd2;border-radius:50%;background:white;margin:0;width:24px;height:24px}input:checked{background:#176be8;border-color:transparent}input:checked:after{content:'✓';display:block;color:white;text-align:center;line-height:22px}small{display:block;margin-top:6px;color:#586b80}select{appearance:none;padding:0 30px 0 13px;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23073a80' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 13px center;width:80px;flex:none;font-weight:bold}input[type=time]{font-size:16px;font-weight:550;cursor:pointer}
+section{background:#fff8eb;border:1px solid #ead5aa;border-radius:13px;margin-top:7px;padding:13px;color:#68481e}section div{align-items:flex-start}img{width:36px;padding:6px;border-radius:10px;background:#f8e7c4}strong{font-size:16px;color:#102749}p{margin:4px 0 0;line-height:1.65}a,button:last-child{display:block;background:#176be8;color:white;text-align:center;text-decoration:none;border-radius:8px;line-height:44px;font-weight:600;position:relative;padding:0}main>div:last-child{position:sticky;bottom:0;background:white;padding:10px 0}main>div:last-child button{width:21%}a{flex:1;font-size:clamp(13px,3.6vw,15px);cursor:pointer}a:after{right:8px!important}textarea{height:92px}a:after{content:'→';position:absolute;right:15px;font-size:19px}section.other{background:#edf5ff;border-color:#d2e5fa;color:#37577e}.other img{background:#dbeaff}.other a{display:none}
+</style>
+<main><header>预抵问卷<span>•••　│ ◎</span></header>
+<b>预订姓名</b><input aria-label="预订姓名">
+<b>联系方式</b><div><label><input type=radio name=c checked>手机号</label><label><input type=radio name=c id=email>邮箱</label></div>
+<b id=contact>手机号</b><div><select aria-label="区号"><option>+86</option></select><input aria-label="联系方式"></div><small>+86 需填写 11 位大陆手机号。</small>
+<b>床位偏好</b><div><label><input type=radio name=b>上铺</label><label><input type=radio name=b>下铺</label><label><input type=radio name=b checked>都可以</label></div>
+<small>我们会尽量按偏好安排，不能保证床位。</small>
+<b>预计到达时间</b><input type=time value="22:31" aria-label="预计到达时间" id=t>
+<section><div><img alt=""><article><strong></strong><p></p></article></div></section>
+<b>备注（选填）</b><textarea aria-label="备注"></textarea><div style="margin-top:14px"><button disabled>返回</button><a id="action" href="public-checkin.html#eligibility">提交问卷并办理自助入住</a></div></main>
+<script>
+const q=s=>document.querySelector(s)
+function render(){
+const v=t.value, late=v<'06:00'||v>='22:30'
+const [icon,title,copy]=late?['self-checkin','晚到自助入住','22:30后抵达，请提前在小程序内办理自助入住。']:v<'14:00'?['luggage-storage','自助行李寄存','早到旅客，可先按照提示自助寄存行李，14:00起可办理入住。']:['pre-arrival','稍后见','抵达后请到前台办理入住。']
+action.textContent=late?'提交问卷并办理自助入住':'提交问卷'
+action.onclick=late?null:()=>{alert('预览中，不会实际提交问卷。');return false}
+q('section').hidden=!v
+q('section').className=late?'':'other'
+q('img').src='../miniprogram/assets/home-icons/'+icon+'-day.svg'
+q('strong').textContent=title
+q('p').textContent=copy
+contact.textContent=email.checked?'邮箱':'手机号'
+q('select').style.display=email.checked?'none':''
+q('small').hidden=email.checked
+}
+document.oninput=render; render()
+</script></html>

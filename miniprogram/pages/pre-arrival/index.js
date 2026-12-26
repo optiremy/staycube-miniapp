@@ -116,6 +116,10 @@ Page(share.withShare('pages/pre-arrival/index', 'preArrival', {
     try {
       await preArrivalApi.submit(input)
       this.setData({ screen: 'result', submittedArrivalTime: input.arrivalTime, notice: arrivalNotice(input.arrivalTime) })
+      if (arrivalNotice(input.arrivalTime) === 'late') {
+        wx.redirectTo({ url: '/pages/index/index?locale=' + encodeURIComponent(input.locale) })
+        return
+      }
       wx.pageScrollTo({ scrollTop: 0, duration: 0 })
     } catch (error) {
       const text = this.data.text

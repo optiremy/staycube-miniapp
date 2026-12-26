@@ -88,6 +88,10 @@ Page(share.withShare('pages/unattended/index', 'unattended', {
     guideOpen: { breakfast: false, places: false },
   },
 
+  toggleStepLabels() {
+    this.setData({ showStepLabels: !this.data.showStepLabels })
+  },
+
   onLoad() {
     this._photoState = {}
     this._busy = false

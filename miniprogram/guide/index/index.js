@@ -51,8 +51,6 @@ Page({
     this.revision++
     clearTimeout(this.expiry)
     clearTimeout(this.renewal)
-    clearTimeout(this.retryCardTimer)
-    if(['revoked','expired','staying'].includes(status))this.pendingCard=null
     const arrival=this.data.guide?.copy?.arrivalNote
     if(this.data.guide)this.publicNote=arrival ? '体育场站 D · '+arrival : '体育场站 D 出口，沿图示路线前往 A 座，乘电梯至 17 层。'
     this.setData({ offlineNote:this.publicNote||'',staySummary:null, offlineRoute:status==='offline' && !!this.applicationId, status, confirming: false, confirmError: '', guide: null, roomName: '', roomLabel: '', marker: '', photo: '' })
@@ -110,8 +108,6 @@ Page({
         index === 5 && g.is_private_room ? navigation.foundRoom : navigation.stepActions[index], asset])
       if (!names && g.is_private_room) labels[5][0] = '找到房间'
       this.setData({ steps: labels, navigation, guide: g, ...roomDisplay(g), status: 'ready' })
-      if (this.pendingCard && (this.pendingCard.version!==result.version || g.card_collected)) this.pendingCard=null
-      if (this.pendingCard) this.scheduleCardRetry()
       if (silent && same) {
         if(index===2 || index===5) this.setData({photo:index===2?g.slipper_photo_url:g.bed_photo_url})
       } else this.showStep(index)
@@ -128,13 +124,19 @@ Page({
   },
   showStep(index) {
     if (!this.data.guide || Date.now() >= this.until) return this.clearGuide('renew')
-    if (!this.previousStay && index === steps.length) progress.update({ applicationId: this.applicationId, status: 'done', version: this.version })
+    if (!this.previousStay && index === steps.length && this.data.guide.completed) progress.update({ applicationId: this.applicationId, status: 'done', version: this.version })
     const g = this.data.guide
     const asset = steps[index] && steps[index][2]
     const photo = asset ? '/guide/assets/' + asset + '.jpg' : index === 2 ? g.slipper_photo_url : index === 5 ? g.bed_photo_url : ''
     const marker = markerStyle(index === 2 ? g.slipper_marker : index === 5 ? g.bed_marker : null)
     this.guideScrolled = false
-    this.setData({ index, showPhotoHint: false, confirmError: '', photo: photo || '', marker, imageFailed: false })
+    const version=this.version
+    const revision=this.revision
+    this.setData({ index, showPhotoHint: false, confirmError: '', photo: photo || '', marker, imageFailed: false },()=>{
+      if(!g.delivery_v1 || this.revision!==revision || this.version!==version || this.data.index!==index)return
+      const page=['arrived','entered','slippers','card','room','complete','notes'][index]
+      session.application('view',{applicationId:this.applicationId,version,page}).catch(()=>{})
+    })
     wx.pageScrollTo({ scrollTop: 0, duration: 0 })
   },
   checkGuidePhoto() {
@@ -154,24 +156,6 @@ Page({
       if (this.data.showPhotoHint) this.setData({ showPhotoHint: false })
     }
   },
-  scheduleCardRetry() {
-    clearTimeout(this.retryCardTimer)
-    const pending=this.pendingCard
-    if (!pending || this.version!==pending.version) return
-    if(pending.attempts>=2){this.setData({confirmError:'领卡进度未同步，请返回领卡步骤重试。'});return}
-    this.retryCardTimer=setTimeout(async()=>{
-      if(this.pendingCard!==pending || !this.data.guide || this.version!==pending.version || Date.now()>=this.until)return
-      pending.attempts++
-      try {
-        const result=await session.application('card',{applicationId:this.applicationId,version:pending.version})
-        if(!result?.ok)throw Error('NOT_CONFIRMED')
-        if(this.pendingCard===pending && this.version===pending.version && this.data.guide){
-          this.pendingCard=null
-          this.setData({guide:{...this.data.guide,card_collected:true},confirmError:''})
-        }
-      } catch { if(this.pendingCard===pending && this.data.guide)this.scheduleCardRetry() }
-    },pending.attempts ? 6000 : 2000)
-  },
   previewStep(event) {
     const step=Number(event.currentTarget.dataset.step)
     if (!this.data.guide || !this.data.guide.delivery_v1 || this.data.confirming || !Number.isInteger(step) || step<0 || step>=steps.length) return
@@ -182,12 +166,9 @@ Page({
     const { index, guide, confirming } = this.data
     if (confirming || !guide || index >= steps.length) return
     if (Date.now() >= this.until) return this.clearGuide('renew')
-    const milestone = ['arrived','entered','slippers',null,'room'][index]
-    if(guide.delivery_v1 && milestone){
-      session.application(milestone,{applicationId:this.applicationId,version:this.version}).catch(()=>{})
-    }
-    const action = index === 3 && (guide.delivery_v1 || !guide.card_collected) ? 'card' : index === 5 && (guide.delivery_v1 || !guide.completed) ? 'complete' : ''
-    if(action==='card'){this.pendingCard=null;clearTimeout(this.retryCardTimer)}
+    // Browsing a published V1 guide does not confirm any physical action.
+    if (guide.delivery_v1) return this.showStep(index + 1)
+    const action = index === 3 && !guide.card_collected ? 'card' : index === 5 && !guide.completed ? 'complete' : ''
     if (action) {
       const revision = this.revision
       this.setData({ confirming: true, confirmError: '' })
@@ -196,21 +177,12 @@ Page({
         if (revision !== this.revision) return
         if (!result || !result.ok) throw Error('NOT_CONFIRMED')
         this.setData({ confirming: false, guide: { ...this.data.guide,
-          door_code:guide.delivery_v1 ? this.data.guide.door_code : null,
+          door_code: null,
           card_collected: action==='complete' ? guide.card_collected : action==='card',
           completed: action==='complete' || !!guide.completed } })
       } catch {
-        if (revision !== this.revision) {
-          if(action==='card' && guide.delivery_v1 && this.data.status==='offline')this.pendingCard={version:this.version,attempts:0}
-          return
-        }
+        if (revision !== this.revision) return
         this.setData({ confirming: false, confirmError: '暂未确认，请重试。若仍未成功，请联系工作人员。' })
-        if (action==='card' && guide.delivery_v1) {
-          this.pendingCard={version:this.version,attempts:0}
-          this.scheduleCardRetry()
-          this.showStep(4)
-          this.setData({confirmError:'领卡进度未同步，将自动重试。'})
-        }
         return
       }
     }

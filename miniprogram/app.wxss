@@ -24,3 +24,12 @@ page {
 }
 .brand-logo-light { filter: brightness(0) invert(1); }
 .page { --chip-bg: var(--card); --chip-line: var(--line); --chip-text: var(--text); }
+
+/* Shared guest controls retain the active time slot's foreground and surface colors. */
+.page .form-actions .form-action, .page .form-footer .footer-back, .page .form-footer .footer-next {
+  min-height:96rpx; height:auto; border-radius:16rpx;
+  font-size:28rpx; font-weight:600; line-height:1.4;
+  white-space:normal; overflow-wrap:anywhere;
+}
+.page .page-head .brand-product { min-width:0; }
+.page .screen-title, .page .form-section-title { overflow-wrap:anywhere; }

@@ -29,6 +29,72 @@ async function run() {
   assert.equal(calls, 1)
   require('../pages/index/index')
   const { selfCheckinApi } = require('../utils/self-checkin-api')
+  const fresh = page()
+  fresh._entryOptions = {}
+  fresh._uploaded = {}
+  const actions = []
+  const payment = require('../utils/self-checkin-payment')
+  const drafts = require('../utils/self-checkin-drafts')
+  auth.read = () => ({ sub: 'owner' })
+  selfCheckinApi.getPublicEntryContext = async () => ({ rules_locale: { items: [] }, rules_version: 'v' })
+  session.application = async (action, fields) => {
+    actions.push(action)
+    if (action === 'status') return { status: 'none' }
+    if (action === 'prepareDeposit') {
+      assert.equal(fields.plannedDate, '2026-12-24')
+      return { recordId: 'new-record', token: 'fixture', status: 'unpaid', expiresAt: new Date(Date.now()+60000).toISOString() }
+    }
+    assert.equal(action, 'depositResult')
+    assert.equal(fields.token, 'fixture')
+    return { applicationId: 'new', recordId: 'new-record', status: 'draft', previousProof: fields.path }
+  }
+  await fresh.beginEntry()
+  fresh.selectPlannedDate({ detail: { value: '2026-12-24' } })
+  await fresh.startApplication()
+  assert.equal(fresh.data.screen, 'form')
+  fresh.persistDraftSnapshot()
+  assert.equal(drafts.getDraft('new-record'), null)
+  await fresh.goNext()
+  fresh.data.form.guest_name = '测试旅客'
+  await fresh.goNext()
+  assert.equal(fresh.data.step, 0)
+  fresh.data.form.contact = '13800000000'
+  await fresh.goNext()
+  assert.deepEqual(actions, ['status', 'prepareDeposit'])
+  assert.equal(fresh.data.step, 1)
+  assert.equal(progress.current(), null)
+  assert.equal(drafts.getDraft('new-record').unpaid, true)
+  const resumed = page()
+  resumed._entryOptions = {}
+  await resumed.beginEntry()
+  assert.equal(resumed.data.step, 1)
+  assert.equal(resumed.data.form.contact, '13800000000')
+  assert.equal(resumed.data.applicationId, '')
+  resumed.data.step = 4
+  payment.callPayment = async () => ({ status: 'pending' })
+  await resumed.refreshPaymentStatus()
+  assert.equal(resumed.data.applicationId, '')
+  payment.callPayment = async () => ({ status: 'paid' })
+  await resumed.refreshPaymentStatus()
+  assert.equal(resumed.data.applicationId, 'new')
+  assert.equal(drafts.getDraft('new-record').applicationId, 'new')
+  assert.equal(resumed.data.canAbandon, false)
+  await resumed.goNext()
+  assert.equal(resumed.data.step, 3)
+  storage.clear()
+  fresh._uploadIds = { deposit: 1 }
+  Object.assign(fresh.data, { step: 4, paymentChannel: 'other', depositProofPhoto: 'fixture.jpg' })
+  selfCheckinApi.uploadGuestDepositProof = async () => { throw Error('offline') }
+  await fresh.goNext()
+  assert.equal(fresh.data.applicationId, '')
+  assert.equal(fresh.data.step, 4)
+  selfCheckinApi.uploadGuestDepositProof = async () => 'proof'
+  await Promise.all([fresh.goNext(), fresh.goNext()])
+  assert.equal(fresh.data.step, 3)
+  assert.equal(fresh.data.applicationId, 'new')
+  assert.equal(fresh.data.hasProof, true)
+  assert.equal(actions.filter(a => a === 'depositResult').length, 2)
+  storage.clear()
   const returned = page()
   returned._entryOptions = {}
   returned.data.locale = 'zh-CN'
@@ -118,6 +184,26 @@ async function run() {
   assert.equal(progress.completed(), false)
   progress.update({ applicationId: 'id', status: 'ready', version: 'new' })
   assert.equal(progress.current().status, 'ready')
+  const reader = page()
+  reader.onLoad({applicationId:'id'})
+  session.request = async () => ({status:'ready',applicationId:'id',version:'new',expiresAt:future,urlsExpireAt:future,
+    guide:{delivery_v1:true,locale:'zh-CN',card_collected:false,completed:false}})
+  const writes=[]
+  session.application=async (action,data)=>{writes.push([action,data.page]);return {ok:true}}
+  await reader.loadGuide()
+  assert.equal(reader.data.navigation.next,'下一步')
+  for(let round=0;round<2;round++){
+    reader.restart()
+    for(let step=1;step<=6;step++){
+      await reader.next()
+      assert.equal(reader.data.index,step)
+    }
+    assert.equal(progress.current().status,'ready')
+    assert.equal(reader.data.guide.card_collected,false)
+    assert.equal(reader.data.guide.completed,false)
+  }
+  assert.deepEqual(writes,[ 'arrived', ...Array(2).fill(['arrived','entered','slippers','card','room','complete','notes']).flat() ].map(key=>['view',key]))
+  reader.onUnload()
   console.log('公共申请登录、拒绝订阅、公安码补办、六步指引和离线清理通过')
 }
 run().catch(error=>{console.error(error);process.exitCode=1})

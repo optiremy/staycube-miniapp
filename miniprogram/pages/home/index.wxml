@@ -1,13 +1,11 @@
 <view class="page home-page" style="{{pageStyle}}">
-  <image class="pine tl" src="/assets/winter0.svg"/><image class="pine tr" src="/assets/winter1.svg"/><image class="pine bl" src="/assets/winter2.svg"/><image class="pine br" src="/assets/winter3.svg"/>
   <view class="page-head">
-    <image class="brand-logo brand-logo-light" src="/assets/sifang-blue.png" mode="heightFix" />
+    <image class="brand-logo {{dark ? 'brand-logo-light' : ''}}" src="/assets/sifang-blue.png" mode="heightFix" />
     <view class="head-spacer"></view>
     <language-switcher id="lang-switcher" locale="{{locale}}" bindchange="changeLocale" />
   </view>
 
   <view class="home-main">
-    <button wx:if="{{hasInvitation}}" class="draft-modal-later" data-path="/pages/index/index?invitation=1" bindtap="openService">{{entry.invite}}</button>
     <button wx:if="{{checkinTicket}}" class="stay-ticket checkin-ticket" data-path="{{checkinTicket.path}}" bindtap="openService">
       <view class="ticket-stub checkin-stub"><image class="service-icon" src="/assets/home-icons/self-checkin-{{tone}}.svg" /></view>
       <view class="checkin-info"><text>{{checkinTicket.title}}</text><text class="checkin-detail">{{checkinTicket.detail}}</text></view>
@@ -25,7 +23,7 @@
       <text class="card-title">{{copy.home.title}}</text>
       <view class="service-list">
         <button wx:for="{{services}}" wx:key="key" class="service-open" data-path="{{item.path}}" bindtap="openService">
-          <image class="service-icon" src="/assets/home-icons/{{item.key === 'new-stay' ? 'self-checkin' : item.key}}-day.svg" />
+          <image class="service-icon" src="/assets/home-icons/{{item.key === 'new-stay' ? 'self-checkin' : item.key}}-{{tone}}.svg" />
           <text class="service-title">{{item.title}}</text>
           <text class="service-arrow">›</text>
         </button>

@@ -30,14 +30,14 @@ const corrections = {
   'ko-KR': ['수정 후 다시 제출해 주세요', '기존 보증금 영수증이 저장되었습니다. 다시 결제할 필요가 없습니다.'],
 }
 const invitations = {
-  'zh-CN': ['已有入住码？继续登记', '自助申请暂未开放。如有六位入住码，请在下方继续登记。没有入住码请联系前台。', '输入原六位入住码'],
-  'en-US': ['Continue with a code', 'New applications are closed. Use your invitation code or contact reception.', 'Original 6-digit check-in code'],
-  'de-DE': ['Mit Code fortfahren', 'Neue Anträge sind geschlossen. Code eingeben oder Rezeption kontaktieren.', '6-stelliger Check-in-Code'],
-  'fr-FR': ['Continuer avec un code', 'Demandes fermées. Entrez votre code ou contactez la réception.', 'Code à 6 chiffres'],
-  'es-ES': ['Continuar con código', 'Solicitudes cerradas. Usa tu código o contacta con recepción.', 'Código de 6 dígitos'],
-  'it-IT': ['Continua con il codice', 'Richieste chiuse. Usa il codice o contatta la reception.', 'Codice di 6 cifre'],
-  'ja-JP': ['コードで登録を続ける', '新規受付は停止中です。コードを入力するか、フロントにご連絡ください。', '元の6桁のチェックインコード'],
-  'ko-KR': ['코드로 계속하기', '신규 신청이 마감되었습니다. 코드를 입력하거나 프런트에 문의하세요.', '기존 6자리 체크인 코드'],
+  'zh-CN': ['已有入住码？继续登记', '自助申请暂未开放。请联系前台。', '输入原六位入住码'],
+  'en-US': ['Continue with a code', 'New applications are closed. Contact reception.', 'Original 6-digit check-in code'],
+  'de-DE': ['Mit Code fortfahren', 'Neue Anträge sind geschlossen. Rezeption kontaktieren.', '6-stelliger Check-in-Code'],
+  'fr-FR': ['Continuer avec un code', 'Demandes fermées. Contactez la réception.', 'Code à 6 chiffres'],
+  'es-ES': ['Continuar con código', 'Solicitudes cerradas. Contacta con recepción.', 'Código de 6 dígitos'],
+  'it-IT': ['Continua con il codice', 'Richieste chiuse. Contatta la reception.', 'Codice di 6 cifre'],
+  'ja-JP': ['コードで登録を続ける', '新規受付は停止中です。フロントにご連絡ください。', '元の6桁のチェックインコード'],
+  'ko-KR': ['코드로 계속하기', '신규 신청이 마감되었습니다. 프런트에 문의하세요.', '기존 6자리 체크인 코드'],
 }
 const abandonment = {
   'zh-CN': ['放弃申请','放弃后将清除本次填写的信息，不影响住宿订单。确定放弃吗？','未能确认放弃。请刷新查看进度。如已提交或涉及押金，请联系前台处理。'],

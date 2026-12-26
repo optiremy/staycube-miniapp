@@ -19,7 +19,6 @@
       <text class="arrival-info-icon" aria-hidden="true">i</text>
       <text class="arrival-info-message">{{errorText}}</text>
     </view>
-    <button wx:if="{{lateTicket}}" class="secondary-button" bindtap="copyLateTicket">{{locale==='zh-CN' ? '复制编号' : entry.copyLate}}</button>
     <button class="primary-button" bindtap="startApplication" >{{entry.start}}</button>
     <button class="text-button" bindtap="returnHome">{{entry.home}}</button>
   </view>
@@ -40,7 +39,7 @@
   </view>
 
   <view wx:if="{{screen === 'entryError'}}" class="screen error-screen">
-    <text class="screen-title">{{entry.error}}</text>
+    <text class="screen-title">{{closed ? entry.closed : entry.error}}</text>
     <button class="primary-button" bindtap="beginEntry">{{entry.retry}}</button>
     <button class="text-button" bindtap="returnHome">{{entry.home}}</button>
   </view>
@@ -63,7 +62,10 @@
       <view class="section-index">{{'0' + ((publicEntry && step > 2 ? 7 - step : step) + 1)}} <text class="section-suffix"> / 05</text></view>
       <text class="body-copy">{{text.intro}}</text>
     </view>
-    <view class="step-track" aria-label="{{text.stepsAriaLabel}}">
+    <button class="step-summary" bindtap="toggleStepLabels" aria-expanded="{{showStepLabels}}">
+      <text>{{text.stepTitles[step]}}</text><text aria-hidden="true">{{showStepLabels ? '−' : '+'}}</text>
+    </button>
+    <view class="step-track {{showStepLabels ? 'show-labels' : ''}}" aria-label="{{text.stepsAriaLabel}}">
       <view wx:for="{{text.stepTitles}}" wx:key="index" class="step-track-item {{index <= (publicEntry && step > 2 ? 7 - step : step) ? 'is-active' : ''}}">
         <view class="step-dot">{{index < (publicEntry && step > 2 ? 7 - step : step) ? '✓' : index + 1}}</view>
         <text class="step-name">{{publicEntry && index > 2 ? text.stepTitles[7 - index] : item}}</text>

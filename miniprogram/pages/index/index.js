@@ -79,6 +79,10 @@ Page(share.withShare('pages/index/index', 'checkin', {
     photoProcessing: false,
   },
 
+  toggleStepLabels() {
+    this.setData({ showStepLabels: !this.data.showStepLabels })
+  },
+
   onLoad(options) {
     this.lookupTimer = null
     this.lookupTask = null
@@ -134,15 +138,12 @@ Page(share.withShare('pages/index/index', 'checkin', {
     }catch{wx.showToast({title:this.data.locale==='zh-CN'?'获取失败，请重试':'Try again',icon:'none'})}
     finally{this.bindingBusy=false}
   },
-  copyLateTicket() {
-    if (this.data.lateTicket) wx.setClipboardData({ data: this.data.lateTicket })
-  },
   startApplication() {
-    this._startRequested = true
-    return this.beginEntry()
+    if (this._entering || this.data.screen !== 'eligibility') return
+    return this.beginEntry(true)
   },
 
-  async beginEntry() {
+  async beginEntry(create = false) {
     if (this._entering) return
     this._entering = true
     this.setData({ screen: 'loading' })
@@ -159,10 +160,37 @@ Page(share.withShare('pages/index/index', 'checkin', {
       }
       if (draft && (!draft.publicEntry || !draft.applicationId)) throw new Error('APPLICATION_NOT_FOUND')
       const applicationId = draft?.applicationId || options.applicationId
-      const start = !applicationId && this._startRequested
-      this._startRequested = false
-      const result = await session.application(start ? 'start' : 'status',
-        applicationId ? { applicationId } : start ? { plannedDate: this.data.plannedDate,previousApplicationId:this._previousApplicationId } : {})
+      const start = !applicationId && create === true
+      const prepare = async () => {
+        const fields = { plannedDate: this.data.plannedDate, previousApplicationId: this._previousApplicationId }
+        const intent = await session.application('prepareDeposit', fields)
+        if (intent.status !== 'reconcileExpired') return intent
+        // Reconcile the previous day's payment before allowing another charge.
+        const previous = await paymentApi.callPayment('status', intent.token)
+        if (previous.status === 'pending') await paymentApi.callPayment('switch', intent.token)
+        return session.application('prepareDeposit', fields)
+      }
+      let result = start ? await prepare() : await session.application('status', applicationId ? { applicationId } : {})
+      this._owner = auth.read()?.sub
+      if (!start && !applicationId && result.status === 'none' && this._owner) {
+        const local = selfCheckinDrafts.listDrafts().map(d => selfCheckinDrafts.getDraft(d.recordId))
+          .find(d => d?.unpaid && d.owner === this._owner && !d.previousId && Date.parse(d.expiresAt) > Date.now())
+        if (local) {
+          this.setData({ plannedDate: local.checkinDate })
+          result = await prepare()
+        }
+      }
+      if (result.status === 'unpaid' && !applicationId) {
+        if (!result.recordId || !result.token) throw Error('PAYMENT_REFERENCE_MISSING')
+        this._recordId = result.recordId
+        this._paymentExpiry = result.expiresAt
+        const local = selfCheckinDrafts.getDraft(result.recordId)
+        if (local?.unpaid && local.owner === this._owner && locales.includes(local.locale)) this.setData(this.localeData(local.locale))
+        this.setData({ publicEntry: true, applicationId: '', canAbandon: true, templates: result.templates || {} })
+        const rules = await selfCheckinApi.getPublicEntryContext(this.data.locale)
+        await this.loadContext(false, { ...rules, id: result.recordId, token: result.token, checkin_date: this.data.plannedDate })
+        return
+      }
       if (!applicationId && result.status === 'none') {
         this.setData({otherGuides:result.otherGuides||[]})
         this.setData({ screen: 'eligibility', errorText: '',
@@ -172,7 +200,6 @@ Page(share.withShare('pages/index/index', 'checkin', {
       if (!result.applicationId || (applicationId && applicationId !== result.applicationId)) throw new Error('APPLICATION_NOT_FOUND')
       this._previousApplicationId=undefined
       this.setData({anotherStay:!!result.anotherStay,otherGuides:result.otherGuides||[]})
-      this._owner = auth.read()?.sub
       this._recordId = result.recordId
       if (!this._recordId || (this._draftTargetId && this._draftTargetId !== result.recordId)) throw new Error('RECORD_MISMATCH')
       progress.update(result)
@@ -207,16 +234,17 @@ Page(share.withShare('pages/index/index', 'checkin', {
       if (result.status !== 'draft') throw new Error('APPLICATION_INVALID')
       const savedDraft = selfCheckinDrafts.getDraft(result.recordId)
       this._draftTargetId = savedDraft?.applicationId === result.applicationId ? result.recordId : ''
-      if (this._draftTargetId && locales.includes(savedDraft.locale)) this.setData(this.localeData(savedDraft.locale))
+      if ((this._draftTargetId || (savedDraft?.unpaid && savedDraft.owner === this._owner)) && locales.includes(savedDraft.locale)) this.setData(this.localeData(savedDraft.locale))
       await this.loadContext(false)
     } catch (error) {
       const reason = this.data.entry.eligibility[error.data?.code]
       if (reason) {
-        this.setData({ screen: 'eligibility', errorText: error.data?.ticket ? this.data.entry.copyLate : reason, lateTicket: error.data?.ticket || '' })
+        this.setData({ screen: 'eligibility', errorText: reason })
         return
       }
       const closed = !this._draftTargetId && !this._entryOptions?.applicationId && error.data?.code === 'ENTRY_CLOSED'
-      this.setData({ screen: closed ? 'invitation' : 'entryError', closed })
+      if (closed) this.setData({ publicEntry: false })
+      this.setData({ screen: 'entryError', closed })
     } finally {
       this._entering = false
     }
@@ -275,6 +303,17 @@ Page(share.withShare('pages/index/index', 'checkin', {
   abandonApplication() {
     const allowed = this.data.screen === 'submitted' ? this.data.canWithdraw : this.data.screen === 'form' && this.data.canAbandon
     if (!allowed || !this.data.publicEntry || this.data.policeRetry) return
+    if (!this.data.applicationId) {
+      if (this.data.paymentBusy || this._savingReceipt) return
+      const { abandon, abandonPrompt } = this.data.entry
+      return wx.showModal({ title: abandon, content: abandonPrompt, success: res => {
+        if (!res.confirm || this.data.applicationId || this.data.paymentBusy || this._savingReceipt) return
+        this._abandoned = true
+        clearTimeout(this.draftSaveTimer)
+        selfCheckinDrafts.removeDraft(this._recordId)
+        this.returnHome()
+      } })
+    }
     return require('../../utils/abandon-checkin')(this, this.data.applicationId, this._recordId, () => {
       this._abandoned = true
       clearTimeout(this.draftSaveTimer)
@@ -352,11 +391,11 @@ Page(share.withShare('pages/index/index', 'checkin', {
     await this.loadContext(false)
   },
 
-  async loadContext(reconciliation) {
+  async loadContext(reconciliation, unpaidContext) {
     this.lookupTask = true
     this.setData({ loading: true, screen: reconciliation ? this.data.screen : 'loading', errorText: '' })
     try {
-      const lookup = this._invite
+      const lookup = unpaidContext ? { state: 'active', context: unpaidContext } : this._invite
         ? await selfCheckinApi.getPublicContextByAccessCode(this._invite, this.data.locale)
         : await selfCheckinApi.getMyContext(this.data.applicationId, this.data.locale)
       if (this._invite) {
@@ -431,7 +470,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
           },
         })
         const draft = selfCheckinDrafts.getDraft(context.id)
-        if (draft && (this._invite || (draft.applicationId === this.data.applicationId && draft.publicEntry)) &&
+        if (draft && (this._invite || (draft.publicEntry && (draft.unpaid ? this._owner && draft.owner === this._owner : draft.applicationId === this.data.applicationId))) &&
             (draft.previousSignatureId || null) === (context.signature_record_id || null)) {
           this._draftTargetId = ''
           await this.restoreDraft(context, draft)
@@ -554,6 +593,9 @@ Page(share.withShare('pages/index/index', 'checkin', {
       locale: this.data.locale,
       ...(this._invite ? { accessCode: this._invite, owner: this._owner } : {}),
       publicEntry: this.data.publicEntry,
+      ...(this.data.publicEntry && !this.data.applicationId ? {
+        unpaid: true, owner: this._owner, expiresAt: this._paymentExpiry, previousId: this._previousApplicationId,
+      } : {}),
       previousSignatureId: context.signature_record_id || null,
       applicationId: this.data.applicationId,
       checkinDate: context.checkin_date || '',
@@ -568,7 +610,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
       },
       uploaded: this._uploaded,
     })
-    if (saved && this.data.publicEntry && !this.data.policeRetry) {
+    if (saved && this.data.applicationId && this.data.publicEntry && !this.data.policeRetry) {
       progress.update({ applicationId: this.data.applicationId, status: 'draft', started: true })
     }
     if (!saved && !this._draftSaveFailed) {
@@ -655,7 +697,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
   },
 
   async goNext() {
-    if (this._savingReceipt) return
+    if (this._savingReceipt || this._entering || this.data.paymentBusy) return
     if (this.data.step === 3 && !this.data.docTypeConfirmed) {
       if (!this.data.documentType) {
         this.setData({ errorText: this.data.globalText.documentType.required })
@@ -681,13 +723,18 @@ Page(share.withShare('pages/index/index', 'checkin', {
       this._savingReceipt = true
       try {
         const path = await this.uploadIfNeeded('depositProofPath', 'deposit', this._recordId, this.data.depositProofPhoto)
-        await session.request('/rest/v1/rpc/checkin_v1_save_draft_receipt', { p_application: this.data.applicationId, p_path: path })
+        if (!this.data.applicationId) await this.attachDeposit(path)
+        else await session.request('/rest/v1/rpc/checkin_v1_save_draft_receipt', { p_application: this.data.applicationId, p_path: path })
         this._previousProof = path
         this.setData({ hasProof: true, canAbandon: false })
       } catch {
         this.setData({ errorText: this.data.text.submitError })
         return
       } finally { this._savingReceipt = false }
+    }
+    if (this.data.step === 4 && this.data.publicEntry && !this.data.testMode && !this.data.applicationId) {
+      this.setData({ errorText: this.data.text.submitError })
+      return
     }
     const nextStep = this.data.publicEntry
       ? (this.data.step === 2 ? 4 : this.data.step === 4 ? 3 : Math.min(2, this.data.step + 1))
@@ -939,15 +986,33 @@ Page(share.withShare('pages/index/index', 'checkin', {
     return path
   },
 
+  async attachDeposit(path) {
+    if (!this.data.publicEntry || this.data.applicationId) return
+    const token = this.data.context.token
+    const result = await session.application('depositResult', {
+      token, ...(path ? { path, name: this.data.form.guest_name } : {}),
+    })
+    if (this.data.context?.token !== token || result.recordId !== this._recordId ||
+        !result.applicationId || result.status !== 'draft' || (path && result.previousProof !== path)) {
+      throw Error('DEPOSIT_NOT_LINKED')
+    }
+    this._previousApplicationId = undefined
+    this.setData({ applicationId: result.applicationId, canAbandon: false, templates: result.templates || {} })
+    progress.update(result)
+    this.persistDraftSnapshot()
+  },
+
   async refreshPaymentStatus() {
     const token = this.data.context && this.data.context.token
     if (!token || this.data.testMode) return
+    const check = this._paymentCheck = {}
     try {
       const result = await paymentApi.callPayment('status', token)
-      if (this.data.context?.token !== token) return
-      this.setData({ paymentStatus: result.status || 'not_started' })
+      if (this.data.context?.token !== token || this._paymentCheck !== check) return
+      if (result.status === 'paid') await this.attachDeposit()
+      if (this._paymentCheck === check) this.setData({ paymentStatus: result.status || 'not_started' })
     } catch {
-      if (this.data.context?.token === token) this.setData({ paymentStatus: 'uncertain' })
+      if (this.data.context?.token === token && this._paymentCheck === check) this.setData({ paymentStatus: 'uncertain' })
     }
   },
 
@@ -958,8 +1023,10 @@ Page(share.withShare('pages/index/index', 'checkin', {
     this.setData({ paymentBusy: true, errorText: '' })
     try {
       const loginCode = await paymentApi.loginCode()
-      const order = await paymentApi.callPayment('create', token, { loginCode })
+      const order = await paymentApi.callPayment('create', token, { loginCode, ...(!this.data.applicationId && this.data.publicEntry ? { payerName: this.data.form.guest_name } : {}) })
       if (order.status === 'paid') {
+        this._paymentCheck = null
+        await this.attachDeposit()
         this.setData({ paymentStatus: 'paid' })
         return
       }
@@ -994,6 +1061,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
     try {
       const result = await paymentApi.callPayment('switch', this.data.context.token)
       if (result.status !== 'other_available') throw new Error('PAYMENT_STATE_UNCERTAIN')
+      this._paymentCheck = null
       this.setData({ paymentChannel: 'other', paymentStatus: 'not_started' })
       this.queueDraftSave()
     } catch {

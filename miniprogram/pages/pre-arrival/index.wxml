@@ -9,10 +9,6 @@
         <text class="arrival-notice-text">{{notice === 'early' ? text.earlyText : notice === 'late' ? text.lateText : text.dayText}}</text>
       </view>
     </view>
-    <view wx:if="{{notice === 'late'}}" class="arrival-notice-contacts">
-      <view><text class="arrival-notice-contact-label">{{text.phoneTitle}}</text><text class="arrival-notice-phone">18700997742</text></view>
-      <view><text class="arrival-notice-contact-label">{{text.wecom}}</text><image src="/assets/pre-arrival-wecom-contact.png" mode="widthFix" aria-label="{{text.wecom}}" show-menu-by-longpress="{{true}}" /></view>
-    </view>
   </view>
 </template>
 
@@ -43,11 +39,6 @@
         <text wx:if="{{form.countryCode === '+86'}}" class="field-hint">{{globalText.phone.mainlandHint}}</text>
       </view>
       <view wx:else class="field-block"><text class="field-label">{{text.email}}</text><input class="text-input" type="text" maxlength="200" value="{{form.contactValue}}" data-field="contactValue" bindinput="updateForm" /></view>
-      <view class="field-block">
-        <text class="field-label">{{text.arrival}}</text>
-        <picker mode="time" value="{{form.arrivalTime}}" disabled="{{submitting}}" data-field="arrivalTime" bindchange="updateForm"><view class="picker-value">{{form.arrivalTime}}<text class="picker-arrow">⌄</text></view></picker>
-        <template is="arrival-notice" data="{{notice: notice, text: text}}" />
-      </view>
       <view class="field-block"><text class="field-label">{{text.bed}}</text>
         <radio-group class="bed-options" bindchange="changeBedPreference">
           <label class="bed-option"><radio value="upper" checked="{{form.bedPreference === 'upper'}}" color="#176BE8" /><text>{{text.upper}}</text></label>
@@ -56,10 +47,15 @@
         </radio-group>
         <text class="field-hint">{{text.bedHint}}</text>
       </view>
+      <view class="field-block">
+        <text class="field-label">{{text.arrival}}</text>
+        <picker mode="time" value="{{form.arrivalTime}}" disabled="{{submitting}}" data-field="arrivalTime" bindchange="updateForm"><view class="picker-value">{{form.arrivalTime}}<text class="picker-arrow">⌄</text></view></picker>
+        <template is="arrival-notice" data="{{notice: notice, text: text}}" />
+      </view>
       <view class="field-block"><text class="field-label">{{text.note}}</text><textarea class="text-area" maxlength="2000" value="{{form.guestNote}}" data-field="guestNote" bindinput="updateForm" /></view>
     </view>
     <text wx:if="{{errorText}}" class="inline-error">{{errorText}}</text>
-    <view class="form-actions"><button class="secondary-button form-action" bindtap="returnHome" disabled="{{submitting}}"><text class="button-label">{{text.back}}</text></button><button class="primary-button form-action {{submitting ? 'is-button-disabled' : ''}}" bindtap="submit" loading="{{submitting}}" disabled="{{submitting}}"><text class="button-label">{{submitting ? text.submitting : text.submit}}</text><text class="button-arrow">→</text></button></view>
+    <view class="form-actions {{notice === 'late' ? 'late-actions' : ''}}"><button class="secondary-button form-action" bindtap="returnHome" disabled="{{submitting}}"><text class="button-label">{{text.back}}</text></button><button class="primary-button form-action {{submitting ? 'is-button-disabled' : ''}}" bindtap="submit" loading="{{submitting}}" disabled="{{submitting}}"><text class="button-label">{{submitting ? text.submitting : (notice === 'late' ? text.submitLate : text.submit)}}</text><text class="button-arrow">→</text></button></view>
   </view>
 
   <view wx:if="{{screen === 'result'}}" class="screen pre-arrival-result-screen">

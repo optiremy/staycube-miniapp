@@ -23,14 +23,15 @@ const progress = {
 module.exports = locale => {
   const [arrived, entered, changed, collected, roomReached, foundBed, foundRoom, back, routeAgain, restart, useCard, scroll, reminders] =
     actions[locale] || actions['zh-CN']
+  const next = ({'zh-CN':'下一步','de-DE':'Weiter','fr-FR':'Suivant','es-ES':'Siguiente','it-IT':'Avanti','ja-JP':'次へ','ko-KR':'다음'})[locale] || 'Next'
   const preview = ({
-    'zh-CN':'点下方步骤可预览，实际领卡或到房后再确认。',
-    'de-DE':'Oben Vorschau wählen. Erst vor Ort bestätigen.',
-    'fr-FR':'Touchez une étape pour la prévisualiser. Confirmez sur place.',
-    'es-ES':'Toca un paso para verlo. Confirma al llegar.',
-    'it-IT':'Tocca un passaggio per vederlo. Conferma sul posto.',
-    'ja-JP':'上のステップで下見できます。確認は現地で行ってください。',
-    'ko-KR':'위 단계를 눌러 미리 보세요. 확인은 현장에서 해 주세요.'
-  })[locale] || 'Tap a step above to preview. Confirm only when you are there.'
-  return { preview,progress: progress[locale] || progress['zh-CN'], stepActions: [arrived, entered, changed, collected, roomReached, foundBed], foundRoom, back, routeAgain, restart, useCard, scroll, reminders }
+    'zh-CN':'可随时点击下方步骤，反复查看指引。',
+    'de-DE':'Tippen Sie auf einen Schritt, um ihn erneut zu lesen.',
+    'fr-FR':'Touchez une étape pour la revoir.',
+    'es-ES':'Toca un paso para volver a verlo.',
+    'it-IT':'Tocca un passaggio per rivederlo.',
+    'ja-JP':'各ステップをタップすると何度でも確認できます。',
+    'ko-KR':'각 단계를 눌러 언제든 다시 볼 수 있어요.'
+  })[locale] || 'Tap any step to view it again.'
+  return { next, preview,progress: progress[locale] || progress['zh-CN'], stepActions: [arrived, entered, changed, collected, roomReached, foundBed], foundRoom, back, routeAgain, restart, useCard, scroll, reminders }
 }

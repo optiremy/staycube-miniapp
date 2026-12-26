@@ -50,7 +50,10 @@
     <view class="form-intro">
       <view class="section-index">0{{stepIndex + 1}} <text class="section-suffix"> / 04</text></view>
     </view>
-    <view class="step-track">
+    <button class="step-summary" bindtap="toggleStepLabels" aria-expanded="{{showStepLabels}}">
+      <text>{{stepTitles[stepIndex]}}</text><text aria-hidden="true">{{showStepLabels ? '−' : '+'}}</text>
+    </button>
+    <view class="step-track {{showStepLabels ? 'show-labels' : ''}}">
       <view wx:for="{{stepTitles}}" wx:key="index" class="step-track-item {{index <= stepIndex ? 'is-active' : ''}}">
         <view class="step-dot">{{index < stepIndex ? '✓' : index + 1}}</view>
         <text class="step-name">{{item}}</text>

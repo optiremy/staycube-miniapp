@@ -8,7 +8,7 @@
 }
 
 .page-head {
-  height: 56rpx;
+  min-height: 88rpx;
   display: flex;
   align-items: center;
   gap: 14rpx;
@@ -937,3 +937,20 @@
 
 .review-return { margin-bottom: 24rpx; padding: 22rpx; border-left: 6rpx solid #c27a17; background: #fff6e6; color: #75450b; overflow-wrap: anywhere; }
 .review-return view { font-weight: 600; margin-bottom: 8rpx; }
+
+.step-summary { display:none; }
+@media (max-width:430px) {
+  .step-summary {
+    display:flex; width:100%; margin:24rpx 0 0; padding:12rpx 24rpx;
+    min-height:88rpx; gap:16rpx; justify-content:center;
+    background:var(--fill); color:var(--text); border-radius:16rpx;
+    font-size:32rpx; font-weight:600; line-height:1.4; overflow-wrap:anywhere;
+  }
+  .step-summary::after { border:0; }
+  .step-track { margin:20rpx 0 28rpx; }
+  .step-track .step-name { display:none; }
+  .step-track.show-labels { flex-direction:column; gap:16rpx; }
+  .show-labels .step-track-item { flex:auto; flex-direction:row; gap:18rpx; color:var(--sub); }
+  .show-labels .step-dot { flex:none; }
+  .show-labels .step-name { display:block; flex:1; min-width:0; white-space:normal; overflow-wrap:anywhere; font-size:26rpx; text-align:left; }
+}

@@ -1,5 +1,5 @@
 .cancellation-page { min-height:100vh; box-sizing:border-box; padding:28rpx 40rpx calc(56rpx + env(safe-area-inset-bottom)); display:flex; flex-direction:column; }
-.cancellation-page .page-head { height:56rpx; flex:none; display:flex; align-items:center; gap:14rpx; }
+.cancellation-page .page-head { min-height:88rpx; flex:none; display:flex; align-items:center; gap:14rpx; }
 .cancellation-page .brand-logo { width:106rpx; height:42rpx; }
 .cancellation-page .brand-divider { width:1rpx; height:30rpx; margin:0 2rpx; background:var(--line); }
 .cancellation-page .brand-product { margin-right:auto; color:var(--text); font-size:27rpx; font-weight:700; }
@@ -29,7 +29,7 @@
 .material-row { margin-top:18rpx; padding:20rpx; border:1rpx solid var(--line); border-radius:14rpx; background:var(--field); }
 .material-upload { display:flex; align-items:center; justify-content:space-between; gap:16rpx; }
 .material-name { flex:1; min-width:0; color:var(--text); font-size:25rpx; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.material-choose { flex:none; margin:0; padding:0 20rpx; height:64rpx; line-height:64rpx; border:1rpx solid var(--accent); border-radius:10rpx; background:var(--field); color:var(--accent); font-size:23rpx; font-weight:650; }
+.material-choose { flex:none; margin:0; padding:0 20rpx; min-height:88rpx; line-height:1.4; border:1rpx solid var(--accent); border-radius:10rpx; background:var(--field); color:var(--accent); font-size:23rpx; font-weight:650; }
 .material-row .field-block { margin-top:16rpx; }
 .material-description { height:130rpx; margin-top:16rpx; }
 .add-material { box-sizing:border-box; width:100%; min-height:88rpx; margin:18rpx 0 0; border:1rpx dashed var(--field-line); border-radius:14rpx; background:var(--field); color:var(--accent); font-size:24rpx; font-weight:650; display:flex; align-items:center; justify-content:center; }

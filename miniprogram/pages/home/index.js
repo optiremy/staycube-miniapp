@@ -117,7 +117,6 @@ Page(share.withShare('pages/home/index', null, {
     this.setData({
       locale,
       pageStyle: timeTheme.pageStyle(slot),
-      hasInvitation: selfCheckinDrafts.listDrafts().some(d => !d.applicationId && !!selfCheckinDrafts.getDraft(d.recordId)?.accessCode),
       entry, checkinTicket,
       night: slot === 'night',
       dark: timeTheme.SLOTS[slot].dark,

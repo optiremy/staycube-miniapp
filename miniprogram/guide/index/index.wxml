@@ -76,7 +76,7 @@
         <view class="actions {{guide.copy ? 'actions-localized' : ''}}">
           <view wx:if="{{confirmError}}" class="copy">{{confirmError}}</view>
           <button wx:if="{{index > 0}}" class="back" bindtap="previous">{{navigation.back}}</button>
-          <button class="primary {{index === 0 ? 'solo' : ''}}" loading="{{confirming}}" disabled="{{confirming}}" bindtap="next">{{steps[index][1]}}</button>
+          <button class="primary {{index === 0 ? 'solo' : ''}}" loading="{{confirming}}" disabled="{{confirming}}" bindtap="next">{{guide.delivery_v1 ? navigation.next : steps[index][1]}}</button>
         </view>
       </view>
     </block>

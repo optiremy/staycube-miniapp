@@ -19,7 +19,8 @@ async function run() {
   session.application = async () => {throw Object.assign(Error('closed'),{data:{code:'ENTRY_CLOSED'}})}
   const closed = page({})
   await closed.beginEntry()
-  assert.equal(closed.data.screen,'invitation')
+  assert.equal(closed.data.screen,'entryError')
+  assert.equal(closed.data.closed,true)
   drafts.saveDraft('old',{accessCode:'001234',locale:'zh-CN',rulesVersion:'1',step:4,
     state:{form:{guest_name:'测试',police_code:'123456',police_completed_confirmed:true,contact_method:'phone',contact:'13900001234',country_code:'+86'},confirmedRuleIds:['r1'],documentType:'mainland_id',docTypeConfirmed:true,rulesFinalConfirmed:true,paymentChannel:'wechat'},
     uploaded:{signaturePath:'saved'}})

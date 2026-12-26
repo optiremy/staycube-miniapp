@@ -239,7 +239,7 @@ Page(share.withShare('pages/index/index', 'checkin', {
     } catch (error) {
       const reason = this.data.entry.eligibility[error.data?.code]
       if (reason) {
-        this.setData({ screen: 'eligibility', errorText: reason })
+        this.setData({ screen: 'eligibility', errorText: error.data?.code === 'ENTRY_ENDED' && error.data.ticket ? reason + ' · ' + error.data.ticket.slice(0, 8) : reason })
         return
       }
       const closed = !this._draftTargetId && !this._entryOptions?.applicationId && error.data?.code === 'ENTRY_CLOSED'
